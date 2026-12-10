@@ -583,7 +583,6 @@ RunService:BindToRenderStep("Sear_Render" .. Util.RandomString(), Enum.RenderPri
 	end
 end)
 
--- Cool Scene (CracktroFrame)
 local CracktroFrame = Util.Instance("Frame", WindowContent)
 CracktroFrame.Active = true
 CracktroFrame.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -729,7 +728,6 @@ do
 	end, CracktroFrame)
 end
 
--- UI Helpers
 local UI = {}
 function UI.CreatePage(parent)
 	local Frame = Util.Instance("ScrollingFrame", parent)
@@ -865,7 +863,6 @@ function UI.CreateButton(parent, text, size)
 	return Button, ButtonText
 end
 
--- External Script Runner for verified URLs or raw Lua code
 local _loadedExternalSources = {}
 local function runExternalScriptSource(rawInput, allowRepeat)
 	local trimmed = tostring(rawInput or ""):match("^%s*(.-)%s*$")
@@ -913,7 +910,6 @@ local function runExternalScriptSource(rawInput, allowRepeat)
 	Util.Notify("Executed script source.")
 end
 
--- Ultra Instinct Module (Runs once on button activation)
 local _ultraInstinctLoaded = false
 local function runUltraInstinct()
 	if _ultraInstinctLoaded then
@@ -921,28 +917,22 @@ local function runUltraInstinct()
 	end
 	_ultraInstinctLoaded = true
 
-	-- Credits (from Discord usernames)
-	-- Mahowaga: Original script creator
-	-- Error101_s: Mobile toggle button creator
-	-- ALT4R: Projectile prediction, UI tabs, mobile layout adjustment, AntiFall & script updates
-
 	local player = Players.LocalPlayer
 
-	-- DODGE SETTINGS
 	local instinctkey = Enum.KeyCode.F
 	local instinctdetectdistance = 22
 	local instinctoffset = 10
 	local instincttime = 0.05
-	local dodgeTargetMode = "BOTH" -- "BOTH", "OBJECTS", "PLAYERS"
-	local detectNonCollidableParts = true -- Explicitly detect CanCollide = false parts/hitboxes
+	local dodgeTargetMode = "BOTH"
+	local detectNonCollidableParts = true
 	local minProjectileSpeed = 6
-	local minNonCollidableSpeed = 1 -- Lower speed threshold for CanCollide = false parts
-	local maxThreatSpeed = 220 -- Ignore extreme glitch/fling velocities above this (studs/s); set math.huge to disable
-	local fastThreatSpeedThreshold = 65 -- Speed threshold considered "going too fast" (studs/s)
-	local fastDodgeOffsetBoost = 1.35 -- Multiplier on dodge distance for fast threats
-	local fastDodgeDurationScale = 0.65 -- Multiplier on dodge duration for fast threats
-	local randomDodgeDuration = 2 -- Seconds to keep dodging randomly when button is pressed
-	local randomDodgeInterval = 0.14 -- Seconds between random dodges during the burst
+	local minNonCollidableSpeed = 1
+	local maxThreatSpeed = 220
+	local fastThreatSpeedThreshold = 65
+	local fastDodgeOffsetBoost = 1.35
+	local fastDodgeDurationScale = 0.65
+	local randomDodgeDuration = 2
+	local randomDodgeInterval = 0.14
 	local maxImpactTime = 0.65
 	local dodgeHitRadius = 4.5
 	local orbitEvadeRadius = 9.5
@@ -958,15 +948,13 @@ local function runUltraInstinct()
 		"rbxassetid://75787837073401",
 	}
 
-	-- EXTRAS SETTINGS
 	local antiFallEnabled = false
 	local antiFallDelay = 0.06
 	local antiFallFallSpeedThreshold = -16
 	local antiFallScanRadius = 60
 	local antiFallCooldown = 0.15
-	local vfxQuality = "HIGH" -- "HIGH", "LOW", "OFF"
+	local vfxQuality = "HIGH"
 
-	-- RUNTIME STATE
 	local dodgeEnabled = false
 	local canAntiFall = true
 	local antiFallPending = false
@@ -996,7 +984,6 @@ local function runUltraInstinct()
 	local playerEstimatedVelocities = {}
 	local activeEmitters = {}
 
-	-- AUDIO & PARTICLE HELPERS
 	local function playNextInstinctSound()
 		local sound = dodgeSounds[currentSoundIndex]
 		if sound then
@@ -1026,7 +1013,6 @@ local function runUltraInstinct()
 		return emitter
 	end
 
-	-- DODGE VFX
 	local function emitDodgeVFX()
 		if vfxQuality == "OFF" then
 			return
@@ -1334,7 +1320,6 @@ local function runUltraInstinct()
 		end)
 	end
 
-	-- CHARACTER AURA VFX
 	local function cleanupVFX()
 		for _, emitters in pairs(activeEmitters) do
 			for _, emitter in pairs(emitters) do
@@ -1737,7 +1722,6 @@ local function runUltraInstinct()
 		end
 	end
 
-	-- GROUND & SAFE SPOT HELPERS
 	local function isPartWalkableGround(part)
 		if not part or not part:IsA("BasePart") then
 			return false
@@ -1785,7 +1769,6 @@ local function runUltraInstinct()
 		return standPos
 	end
 
-	-- MOVEMENT & DODGE MECHANICS
 	local function forceFaceDirection(directionVector, duration)
 		if not humanoid or not hrp then return end
 		humanoid.AutoRotate = false
@@ -1920,7 +1903,6 @@ local function runUltraInstinct()
 		end)
 	end
 
-	-- ANTIFALL SCAN & TELEPORT
 	local function findNearestSafeSpot()
 		if not hrp or not character then return nil end
 
@@ -2000,7 +1982,6 @@ local function runUltraInstinct()
 		end)
 	end
 
-	-- OBJECT & PLAYER THREAT DETECTION
 	local function isPartBelongingToAnyCharacter(part)
 		local current = part.Parent
 		while current and current ~= workspace do
@@ -2241,7 +2222,6 @@ local function runUltraInstinct()
 		return worstSafety
 	end
 
-	-- CHARACTER SETUP & LIFECYCLE
 	local function setupChar(char)
 		character = char
 		humanoid = char:WaitForChild("Humanoid")
@@ -2287,7 +2267,6 @@ local function runUltraInstinct()
 		setupChar(newCharacter)
 	end)
 
-	-- UI CONSTRUCTION (TOGGLE BUTTON + SETTINGS PANEL WITH TABS)
 	local screenGui = Instance.new("ScreenGui")
 	screenGui.Name = "AnimatedToggleButtonUI"
 	screenGui.ResetOnSpawn = false
@@ -2544,7 +2523,6 @@ local function runUltraInstinct()
 		extrasTabBtn.TextColor3 = (not isDodge) and Color3.fromRGB(20, 20, 25) or Color3.fromRGB(164, 220, 255)
 	end
 
-	-- AUTO DODGE ROW (DODGE TAB)
 	local autoRow = Instance.new("Frame")
 	autoRow.Size = UDim2.new(1, 0, 0, 42)
 	autoRow.BackgroundColor3 = Color3.fromRGB(30, 30, 35)
@@ -2580,7 +2558,6 @@ local function runUltraInstinct()
 	autoToggleBtn.Parent = autoRow
 	Instance.new("UICorner", autoToggleBtn).CornerRadius = UDim.new(0, 6)
 
-	-- DODGE TARGET MODE ROW (DODGE TAB: BOTH / OBJECTS / PLAYERS)
 	local targetModeRow = Instance.new("Frame")
 	targetModeRow.Size = UDim2.new(1, 0, 0, 42)
 	targetModeRow.BackgroundColor3 = Color3.fromRGB(30, 30, 35)
@@ -2625,7 +2602,6 @@ local function runUltraInstinct()
 		warn("Dodge Target:", dodgeTargetMode)
 	end
 
-	-- NUMERIC SETTING ROW BUILDER
 	local function createNumericSetting(parentContainer, order, labelText, minVal, maxVal, stepVal, initialVal, suffix, onChange)
 		local row = Instance.new("Frame")
 		row.Size = UDim2.new(1, 0, 0, 54)
@@ -2765,7 +2741,6 @@ local function runUltraInstinct()
 		instincttime = v
 	end)
 
-	-- ANTIFALL ROW (EXTRAS TAB)
 	local antiFallRow = Instance.new("Frame")
 	antiFallRow.Size = UDim2.new(1, 0, 0, 42)
 	antiFallRow.BackgroundColor3 = Color3.fromRGB(30, 30, 35)
@@ -2801,7 +2776,6 @@ local function runUltraInstinct()
 	antiFallToggleBtn.Parent = antiFallRow
 	Instance.new("UICorner", antiFallToggleBtn).CornerRadius = UDim.new(0, 6)
 
-	-- VFX QUALITY ROW (EXTRAS TAB: HIGH / LOW / OFF)
 	local vfxRow = Instance.new("Frame")
 	vfxRow.Size = UDim2.new(1, 0, 0, 42)
 	vfxRow.BackgroundColor3 = Color3.fromRGB(30, 30, 35)
@@ -2869,7 +2843,6 @@ local function runUltraInstinct()
 		antiFallRowStroke.Color = antiFallEnabled and Color3.fromRGB(0, 200, 255) or Color3.fromRGB(55, 55, 68)
 	end
 
-	-- BUTTON ANIMATION & STATE SYNC
 	local function startPulse()
 		if pulseConnection then return end
 		local t = 0
@@ -2931,7 +2904,7 @@ local function runUltraInstinct()
 		refreshAutoToggleUI()
 		animateButtonToggle(dodgeEnabled)
 		if sourceLabel then
-			warn("Dodge (" .. sourceLabel .. "):", dodgeEnabled and "ON" or "OFF")
+			warn("Dodge " .. sourceLabel .. ":", dodgeEnabled and "ON" or "OFF")
 		else
 			warn("Dodge:", dodgeEnabled and "ON" or "OFF")
 		end
@@ -2942,7 +2915,6 @@ local function runUltraInstinct()
 	applyVfxQuality(vfxQuality)
 	animateButtonToggle(dodgeEnabled)
 
-	-- INPUT & UI CONNECTIONS
 	local draggingPanel = false
 	local dragStartPos = Vector2.zero
 	local panelStartPos = UDim2.zero
@@ -2998,7 +2970,7 @@ local function runUltraInstinct()
 			antiFallPending = false
 		end
 		refreshAntiFallUI()
-		warn("AntiFall (via Extras):", antiFallEnabled and "ON" or "OFF")
+		warn("AntiFall via Extras:", antiFallEnabled and "ON" or "OFF")
 	end)
 
 	vfxQualityBtn.MouseButton1Click:Connect(cycleVfxQuality)
@@ -3026,7 +2998,6 @@ local function runUltraInstinct()
 		end
 	end)
 
-	-- MAIN HEARTBEAT LOOP
 	RunService.Heartbeat:Connect(function(deltaTime)
 		if not character or not hrp or not humanoid or humanoid.Health <= 0 then
 			return
@@ -3180,7 +3151,6 @@ local function runUltraInstinct()
 	end)
 end
 
--- Fling Control Module (Runs once on button activation, includes touch-friendly mobile buttons)
 local _flingControlLoaded = false
 local function runFlingControl()
 	if _flingControlLoaded then
@@ -3188,9 +3158,6 @@ local function runFlingControl()
 	end
 	_flingControlLoaded = true
 
-	--[[
-		WARNING: Heads up! This script has not been verified by ScriptBlox. Use at your own risk!
-	]]
 	local player = Players.LocalPlayer
 	local character = player.Character or player.CharacterAdded:Wait()
 	local humanoidRootPart = character:WaitForChild("HumanoidRootPart")
@@ -3362,7 +3329,6 @@ local function runFlingControl()
 		createLabel("Q: left fling", 60)
 		createLabel("R: up fling", 90)
 
-		-- Mobile touch-friendly pad positioned above the right-side jump area
 		local mobilePad = Instance.new("Frame")
 		mobilePad.Name = "MobileFlingPad"
 		mobilePad.Size = UDim2.new(0, 136, 0, 136)
@@ -3434,7 +3400,6 @@ local function runFlingControl()
 	end)
 end
 
--- 4-Tab Hub Container (Parts & Physics | Character & Combat / Utility | Emotes & Animations | Admin & Hubs + Loader)
 local HubShell = Util.Instance("Frame", WindowContent)
 HubShell.AnchorPoint = Vector2.new(0.5, 0.5)
 HubShell.Position = UDim2.new(0.5, 0, 0.5, 0)
@@ -3514,11 +3479,12 @@ for _, def in ipairs(TabDefs) do
 	end)
 end
 
-local function addUnconfirmedScriptButton(parent, labelText)
-	local btn = UI.CreateButton(parent, labelText .. " (No Verified URL)", 14)
+local function bindUrlButton(parent, labelText, url)
+	local btn = UI.CreateButton(parent, labelText, 14)
 	btn.Activated:Connect(function()
-		Util.Notify(labelText .. ": no verified raw URL found. Paste one in Tab 4 Loader.")
+		runExternalScriptSource(url, false)
 	end)
+	return btn
 end
 
 -- TAB 1: Parts & Physics
@@ -3527,15 +3493,11 @@ do
 	UI.CreateText(p1, "1. Parts & Physics", 14, Enum.TextXAlignment.Left)
 	UI.CreateSeparator(p1)
 
-	local teleBtn = UI.CreateButton(p1, "Telekinesis V5 (pastefy.app)", 14)
-	teleBtn.Activated:Connect(function()
-		runExternalScriptSource("https://pastefy.app/YZoglOyJ/raw", false)
-	end)
-
-	addUnconfirmedScriptButton(p1, "FE Ring Parts V6")
-	addUnconfirmedScriptButton(p1, "Super Ring Parts V4")
-	addUnconfirmedScriptButton(p1, "Black Hole / Part Orbit")
-	addUnconfirmedScriptButton(p1, "Part Magnet / Pull Aura")
+	bindUrlButton(p1, "Super Ring Parts V4", "https://rawscripts.net/raw/Natural-Disaster-Survival-Super-ring-V4-24296") --
+	bindUrlButton(p1, "Super Ring Parts Lukas", "https://rscripts.net/raw/super-ring-parts-v4-by-lukas_1741980981842_td0ummjymf.txt") --
+	bindUrlButton(p1, "Super Ring Pastefy", "https://pastefy.app/0eN0ONOw/raw") --
+	bindUrlButton(p1, "Super Ring Pastebin", "https://pastebin.com/raw/s6jT7YbN") --
+	bindUrlButton(p1, "Telekinesis V5", "https://pastefy.app/YZoglOyJ/raw")
 end
 
 -- TAB 2: Character & Combat / Utility
@@ -3544,19 +3506,20 @@ do
 	UI.CreateText(p2, "2. Character & Combat / Utility", 14, Enum.TextXAlignment.Left)
 	UI.CreateSeparator(p2)
 
-	UI.CreateButton(p2, "Ultra Instinct (Auto Dodge + AntiFall)", 15).Activated:Connect(function()
+	UI.CreateButton(p2, "Ultra Instinct", 15).Activated:Connect(function()
 		runUltraInstinct()
 	end)
 
-	UI.CreateButton(p2, "Fling Control (E/F/Q/R + Pad)", 15).Activated:Connect(function()
+	UI.CreateButton(p2, "Fling Control", 15).Activated:Connect(function()
 		runFlingControl()
 	end)
 
-	addUnconfirmedScriptButton(p2, "FE Invincible")
-	addUnconfirmedScriptButton(p2, "FE God Mode")
-	addUnconfirmedScriptButton(p2, "Hitbox Expander")
-	addUnconfirmedScriptButton(p2, "Anti-AFK")
-	addUnconfirmedScriptButton(p2, "Invisible FE")
+	bindUrlButton(p2, "FE Invincible Animations", "https://raw.githubusercontent.com/giobolqv1/invincible-characters-animations-by-GioBolqv1-/refs/heads/main/universal.lua") --
+	bindUrlButton(p2, "Hitbox Expander", "https://raw.githubusercontent.com/AAPVdev/scripts/refs/heads/main/UI_LimbExtender.lua") --
+	bindUrlButton(p2, "Anti-AFK", "https://raw.githubusercontent.com/procat69420/AntiAFK/main/AntiAFK") --
+	bindUrlButton(p2, "Invisible FE Main", "https://raw.githubusercontent.com/Mohamedguguu/invisible-V1-BY-MU/refs/heads/main/Maincode") --
+	bindUrlButton(p2, "Invisible FE Beta", "https://raw.githubusercontent.com/Mohamedguguu/invisible-V1-BY-MU/refs/heads/main/BetaCode") --
+	bindUrlButton(p2, "Invisible FE Pastebin", "https://pastebin.com/raw/p5GNZEvf") --
 end
 
 -- TAB 3: Emotes & Animations
@@ -3565,44 +3528,21 @@ do
 	UI.CreateText(p3, "3. Emotes & Animations", 14, Enum.TextXAlignment.Left)
 	UI.CreateSeparator(p3)
 
-	local yd7Btn = UI.CreateButton(p3, "7yd7 Emote & Animation Hub", 14)
-	yd7Btn.Activated:Connect(function()
-		runExternalScriptSource("https://raw.githubusercontent.com/7yd7/Hub/refs/heads/Branch/GUIS/Emotes.lua", false)
-	end)
-
-	addUnconfirmedScriptButton(p3, "FE R15 / R6 Emote GUI")
-	addUnconfirmedScriptButton(p3, "Energize Animation GUI")
-	addUnconfirmedScriptButton(p3, "FE Dance Hub")
-	addUnconfirmedScriptButton(p3, "Universal Emote Picker")
+	bindUrlButton(p3, "7yd7 Emote & Animation Hub", "https://raw.githubusercontent.com/7yd7/Hub/refs/heads/Branch/GUIS/Emotes.lua")
+	bindUrlButton(p3, "FE R15 Emotes", "https://raw.githubusercontent.com/BloodyBurns/Hexx/main/R15%20Emotes/R15%20Emotes.lua") --
+	bindUrlButton(p3, "FE R15 Dances", "https://psub-scirbe1.neocities.org/roblox_scripts/fe_r15_dances.txt") --
 end
 
--- TAB 4: Admin & Hubs (plus Loader)
+-- TAB 4: Admin & Hubs plus Loader
 do
 	local p4 = PagesById.admin
-	UI.CreateText(p4, "4. Admin & Hubs + Loader", 14, Enum.TextXAlignment.Left)
+	UI.CreateText(p4, "4. Admin & Hubs plus Loader", 14, Enum.TextXAlignment.Left)
 	UI.CreateSeparator(p4)
 
-	local cerbBtn = UI.CreateButton(p4, "Cerberus Hub", 14)
-	cerbBtn.Activated:Connect(function()
-		runExternalScriptSource("http://getcerberus.com/main.lua", false)
-	end)
-
-	local namelessBtn = UI.CreateButton(p4, "Nameless Admin", 14)
-	namelessBtn.Activated:Connect(function()
-		runExternalScriptSource("https://raw.githubusercontent.com/ltseverydayyou/Nameless-Admin/main/Source.lua", false)
-	end)
-
-	local iyBtn = UI.CreateButton(p4, "Infinite Yield", 14)
-	iyBtn.Activated:Connect(function()
-		runExternalScriptSource("https://raw.githubusercontent.com/EdgeIY/infiniteyield/master/source", false)
-	end)
-
-	local cmdxBtn = UI.CreateButton(p4, "CMD-X (GitHub Source)", 14)
-	cmdxBtn.Activated:Connect(function()
-		runExternalScriptSource("https://raw.githubusercontent.com/CMD-X/CMD-X/master/Source", false)
-	end)
-
-	addUnconfirmedScriptButton(p4, "Fate's Admin")
+	bindUrlButton(p4, "Cerberus Hub", "http://getcerberus.com/main.lua")
+	bindUrlButton(p4, "Nameless Admin", "https://raw.githubusercontent.com/ltseverydayyou/Nameless-Admin/main/Source.lua")
+	bindUrlButton(p4, "Infinite Yield", "https://raw.githubusercontent.com/EdgeIY/infiniteyield/master/source")
+	bindUrlButton(p4, "CMD-X", "https://raw.githubusercontent.com/CMD-X/CMD-X/master/Source")
 
 	UI.CreateSeparator(p4)
 	UI.CreateText(p4, "ScriptBlox URL / Code Loader", 14, Enum.TextXAlignment.Left)
