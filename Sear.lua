@@ -98,8 +98,7 @@ end
 Util.ForceTextSize = function(inst)
 	if inst:IsA("TextLabel") then
 		local original = inst.TextSize
-		local conn
-		conn = RunService.PreRender:Connect(function()
+		local conn conn = RunService.PreRender:Connect(function()
 			local size = GuiService.PreferredTextSize.Name
 			if size == "Medium" then
 				inst.TextSize = original
@@ -730,13 +729,13 @@ do
 	end, CracktroFrame)
 end
 
--- UI Helpers (Minimal for MainPage)
+-- UI Helpers
 local UI = {}
-function UI.CreatePage()
-	local Frame = Util.Instance("ScrollingFrame", WindowContent)
+function UI.CreatePage(parent)
+	local Frame = Util.Instance("ScrollingFrame", parent)
 	Frame.AnchorPoint = Vector2.new(0.5, 0.5)
 	Frame.Position = UDim2.new(0.5, 0, 0.5, 0)
-	Frame.Size = UDim2.new(0, 360, 0, 205)
+	Frame.Size = UDim2.new(1, 0, 1, 0)
 	Frame.BackgroundTransparency = 0
 	Frame.BackgroundColor3 = Color3.new(0, 0, 0)
 	Frame.BorderSizePixel = 1
@@ -763,6 +762,7 @@ function UI.CreatePage()
 	end))
 	local Padding = Util.Instance("UIPadding", Frame)
 	Padding.PaddingTop = UDim.new(0, 5)
+	Padding.PaddingBottom = UDim.new(0, 6)
 	local UIList = Util.Instance("UIListLayout", Frame)
 	UIList.FillDirection = Enum.FillDirection.Vertical
 	UIList.HorizontalAlignment = Enum.HorizontalAlignment.Center
@@ -793,13 +793,14 @@ function UI.CreateText(parent, text, size, alignment)
 	Text.TextSize = size
 	RegisterTextLabel(Text)
 	local function update()
-		local x = parent.AbsoluteSize.X
+		local x = math.max(120, parent.AbsoluteSize.X)
 		local sz = TextService:GetTextSize(Text.ContentText, Text.TextSize, Text.Font, Vector2.new(x - margin * 2, math.huge))
 		Container.Size = UDim2.new(1, 0, 0, sz.Y + margin)
 	end
 	Text.Text = text
 	update()
 	Text.Changed:Connect(update)
+	parent:GetPropertyChangedSignal("AbsoluteSize"):Connect(update)
 	return Text
 end
 
@@ -853,25 +854,26 @@ function UI.CreateButton(parent, text, size)
 	RegisterTextLabel(ButtonText)
 	Stylize(Button)
 	local function update()
-		local x = parent.AbsoluteSize.X
+		local x = math.max(120, parent.AbsoluteSize.X)
 		local sz = TextService:GetTextSize(ButtonText.ContentText, ButtonText.TextSize, ButtonText.Font, Vector2.new(x - margin * 2, math.huge))
 		Container.Size = UDim2.new(1, 0, 0, sz.Y + margin * 2)
 	end
 	ButtonText.Text = text
 	update()
 	ButtonText.Changed:Connect(update)
+	parent:GetPropertyChangedSignal("AbsoluteSize"):Connect(update)
 	return Button, ButtonText
 end
 
--- Safe External Script Runner for verified URLs or code
+-- External Script Runner for verified URLs or raw Lua code
 local _loadedExternalSources = {}
-local function runExternalScriptSource(rawInput)
+local function runExternalScriptSource(rawInput, allowRepeat)
 	local trimmed = tostring(rawInput or ""):match("^%s*(.-)%s*$")
 	if trimmed == "" then
 		Util.Notify("Paste a script URL or Lua snippet first.")
 		return
 	end
-	if _loadedExternalSources[trimmed] then
+	if not allowRepeat and _loadedExternalSources[trimmed] then
 		Util.Notify("Script source already executed in this session.")
 		return
 	end
@@ -908,7 +910,7 @@ local function runExternalScriptSource(rawInput)
 		return
 	end
 
-	Util.Notify("External script executed.")
+	Util.Notify("Executed script source.")
 end
 
 -- Ultra Instinct Module (Runs once on button activation)
@@ -3214,68 +3216,6 @@ local function runFlingControl()
 	local R_FLING_DURATION = 0.5
 	local R_SPIN_SPEED = 70
 
-	local BRAKE_DAMP_RATE = 9.5
-	local CARRY_DAMP_RATE = 3.2
-	local CARRY_MAX_SPIN = 18
-
-	local carryActive = false
-	local brakeConnection = nil
-	local carryConnection = nil
-	local carryVelocityObj = nil
-	local carryAngularObj = nil
-	local carryPrevPlatformStand = nil
-	local flingToken = 0
-	local carryBtnRef = nil
-
-	local function refreshCarryButtonVisual()
-		if carryBtnRef then
-			if carryActive then
-				carryBtnRef.BackgroundColor3 = Color3.fromRGB(35, 110, 95)
-				carryBtnRef.Text = "C\nCARRY ON"
-			else
-				carryBtnRef.BackgroundColor3 = Color3.fromRGB(30, 65, 55)
-				carryBtnRef.Text = "C\nCARRY"
-			end
-		end
-	end
-
-	local function clearActiveFlingInstances()
-		if not humanoidRootPart then return end
-		for _, child in ipairs(humanoidRootPart:GetChildren()) do
-			if child.Name == "SearFlingBodyVelocity" or child.Name == "SearFlingBodyAngularVelocity" then
-				child:Destroy()
-			end
-		end
-	end
-
-	local function stopBrakeLoop()
-		if brakeConnection then
-			brakeConnection:Disconnect()
-			brakeConnection = nil
-		end
-	end
-
-	local function stopCarryGlide()
-		carryActive = false
-		if carryConnection then
-			carryConnection:Disconnect()
-			carryConnection = nil
-		end
-		if carryVelocityObj and carryVelocityObj.Parent then
-			carryVelocityObj:Destroy()
-		end
-		carryVelocityObj = nil
-		if carryAngularObj and carryAngularObj.Parent then
-			carryAngularObj:Destroy()
-		end
-		carryAngularObj = nil
-		if humanoid and humanoid.Parent and carryPrevPlatformStand ~= nil then
-			humanoid.PlatformStand = carryPrevPlatformStand
-			carryPrevPlatformStand = nil
-		end
-		refreshCarryButtonVisual()
-	end
-
 	local function getCameraAimDirection()
 		local cam = workspace.CurrentCamera
 		if cam then
@@ -3290,112 +3230,15 @@ local function runFlingControl()
 		return Vector3.new(0, 0, -1)
 	end
 
-	local function applyMomentumBrake()
-		if not humanoid or humanoid.Health <= 0 or not humanoidRootPart then return end
-		flingToken += 1
-		stopCarryGlide()
-		clearActiveFlingInstances()
-
-		stopBrakeLoop()
-		local elapsed = 0
-		brakeConnection = RunService.Heartbeat:Connect(function(dt)
-			elapsed += dt
-			if not humanoidRootPart or not humanoidRootPart.Parent or elapsed >= 0.75 then
-				if humanoidRootPart and humanoidRootPart.Parent and elapsed >= 0.75 then
-					humanoidRootPart.AssemblyLinearVelocity = Vector3.zero
-					humanoidRootPart.AssemblyAngularVelocity = Vector3.zero
-				end
-				stopBrakeLoop()
-				return
-			end
-
-			local factor = math.exp(-BRAKE_DAMP_RATE * dt)
-			humanoidRootPart.AssemblyLinearVelocity *= factor
-			humanoidRootPart.AssemblyAngularVelocity *= factor
-
-			if humanoidRootPart.AssemblyLinearVelocity.Magnitude < 1.5 and humanoidRootPart.AssemblyAngularVelocity.Magnitude < 0.5 then
-				humanoidRootPart.AssemblyLinearVelocity = Vector3.zero
-				humanoidRootPart.AssemblyAngularVelocity = Vector3.zero
-				stopBrakeLoop()
-			end
-		end)
-	end
-
-	local function toggleCarryGlide()
-		if carryActive then
-			stopCarryGlide()
-			return
-		end
-		if not humanoid or humanoid.Health <= 0 or not humanoidRootPart then return end
-
-		flingToken += 1
-		stopBrakeLoop()
-		clearActiveFlingInstances()
-
-		carryActive = true
-		carryPrevPlatformStand = humanoid.PlatformStand
-		humanoid.PlatformStand = true
-
-		local currentVel = humanoidRootPart.AssemblyLinearVelocity
-		if currentVel.Magnitude < 8 then
-			currentVel = (getCameraAimDirection() * 35) + Vector3.new(0, 12, 0)
-		end
-
-		local bv = Instance.new("BodyVelocity")
-		bv.Name = "SearCarryBodyVelocity"
-		bv.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
-		bv.Velocity = currentVel
-		bv.Parent = humanoidRootPart
-		carryVelocityObj = bv
-
-		local bav = Instance.new("BodyAngularVelocity")
-		bav.Name = "SearCarryBodyAngularVelocity"
-		bav.MaxTorque = Vector3.new(math.huge, math.huge, math.huge)
-		bav.AngularVelocity = humanoidRootPart.AssemblyAngularVelocity
-		bav.Parent = humanoidRootPart
-		carryAngularObj = bav
-
-		refreshCarryButtonVisual()
-
-		carryConnection = RunService.Heartbeat:Connect(function(dt)
-			if not carryActive or not humanoid or humanoid.Health <= 0 or not humanoidRootPart then
-				stopCarryGlide()
-				return
-			end
-			if not carryVelocityObj or not carryVelocityObj.Parent then
-				stopCarryGlide()
-				return
-			end
-
-			local decay = math.exp(-CARRY_DAMP_RATE * dt)
-			local nextVel = carryVelocityObj.Velocity * decay
-			carryVelocityObj.Velocity = nextVel
-
-			if carryAngularObj and carryAngularObj.Parent then
-				local ang = carryAngularObj.AngularVelocity * decay
-				if ang.Magnitude > CARRY_MAX_SPIN then
-					ang = ang.Unit * CARRY_MAX_SPIN
-				end
-				carryAngularObj.AngularVelocity = ang
-			end
-		end)
-	end
-
 	local function flingPlayerE()
 		if humanoid and humanoid.Health > 0 and humanoidRootPart then
-			flingToken += 1
-			stopBrakeLoop()
-			stopCarryGlide()
-			local myToken = flingToken
 			local forwardDirection = humanoidRootPart.CFrame.LookVector
 			local bodyVelocity = Instance.new("BodyVelocity")
-			bodyVelocity.Name = "SearFlingBodyVelocity"
 			bodyVelocity.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
 			bodyVelocity.Velocity = (forwardDirection * E_FLING_FORCE) + Vector3.new(0, E_UPWARD_FORCE, 0)
 			bodyVelocity.Parent = humanoidRootPart
 
 			local bodyAngularVelocity = Instance.new("BodyAngularVelocity")
-			bodyAngularVelocity.Name = "SearFlingBodyAngularVelocity"
 			bodyAngularVelocity.MaxTorque = Vector3.new(math.huge, math.huge, math.huge)
 			bodyAngularVelocity.AngularVelocity = Vector3.new(
 				math.random(-E_SPIN_SPEED, E_SPIN_SPEED),
@@ -3406,22 +3249,11 @@ local function runFlingControl()
 
 			Debris:AddItem(bodyVelocity, E_FLING_DURATION)
 			Debris:AddItem(bodyAngularVelocity, E_FLING_DURATION)
-
-			task.delay(E_FLING_DURATION, function()
-				if flingToken == myToken then
-					if bodyVelocity and bodyVelocity.Parent then bodyVelocity:Destroy() end
-					if bodyAngularVelocity and bodyAngularVelocity.Parent then bodyAngularVelocity:Destroy() end
-				end
-			end)
 		end
 	end
 
 	local function flingPlayerF()
 		if humanoid and humanoid.Health > 0 and humanoidRootPart then
-			flingToken += 1
-			stopBrakeLoop()
-			stopCarryGlide()
-			local myToken = flingToken
 			local aimDirection = getCameraAimDirection()
 			local prevPlatformStand = humanoid.PlatformStand
 			humanoid.PlatformStand = true
@@ -3430,13 +3262,11 @@ local function runFlingControl()
 			humanoidRootPart.AssemblyAngularVelocity = Vector3.zero
 
 			local bodyVelocity = Instance.new("BodyVelocity")
-			bodyVelocity.Name = "SearFlingBodyVelocity"
 			bodyVelocity.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
 			bodyVelocity.Velocity = (aimDirection * F_FLING_FORCE) + Vector3.new(0, F_UPWARD_FORCE, 0)
 			bodyVelocity.Parent = humanoidRootPart
 
 			local bodyAngularVelocity = Instance.new("BodyAngularVelocity")
-			bodyAngularVelocity.Name = "SearFlingBodyAngularVelocity"
 			bodyAngularVelocity.MaxTorque = Vector3.new(math.huge, math.huge, math.huge)
 			bodyAngularVelocity.AngularVelocity = Vector3.new(
 				math.random(-F_SPIN_SPEED, F_SPIN_SPEED),
@@ -3449,12 +3279,8 @@ local function runFlingControl()
 			Debris:AddItem(bodyAngularVelocity, F_FLING_DURATION)
 
 			task.delay(F_FLING_DURATION, function()
-				if flingToken == myToken then
-					if bodyVelocity and bodyVelocity.Parent then bodyVelocity:Destroy() end
-					if bodyAngularVelocity and bodyAngularVelocity.Parent then bodyAngularVelocity:Destroy() end
-					if humanoid and humanoid.Parent then
-						humanoid.PlatformStand = prevPlatformStand
-					end
+				if humanoid and humanoid.Parent then
+					humanoid.PlatformStand = prevPlatformStand
 				end
 			end)
 		end
@@ -3462,50 +3288,31 @@ local function runFlingControl()
 
 	local function flingPlayerQ()
 		if humanoid and humanoid.Health > 0 and humanoidRootPart then
-			flingToken += 1
-			stopBrakeLoop()
-			stopCarryGlide()
-			local myToken = flingToken
 			local leftDirection = -humanoidRootPart.CFrame.RightVector
 			local bodyVelocity = Instance.new("BodyVelocity")
-			bodyVelocity.Name = "SearFlingBodyVelocity"
 			bodyVelocity.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
 			bodyVelocity.Velocity = (leftDirection * Q_FLING_FORCE) + Vector3.new(0, Q_UPWARD_FORCE, 0)
 			bodyVelocity.Parent = humanoidRootPart
 
 			local bodyAngularVelocity = Instance.new("BodyAngularVelocity")
-			bodyAngularVelocity.Name = "SearFlingBodyAngularVelocity"
 			bodyAngularVelocity.MaxTorque = Vector3.new(0, 0, math.huge)
 			bodyAngularVelocity.AngularVelocity = Vector3.new(0, 0, Q_SPIN_SPEED)
 			bodyAngularVelocity.Parent = humanoidRootPart
 
 			Debris:AddItem(bodyVelocity, Q_FLING_DURATION)
 			Debris:AddItem(bodyAngularVelocity, Q_FLING_DURATION)
-
-			task.delay(Q_FLING_DURATION, function()
-				if flingToken == myToken then
-					if bodyVelocity and bodyVelocity.Parent then bodyVelocity:Destroy() end
-					if bodyAngularVelocity and bodyAngularVelocity.Parent then bodyAngularVelocity:Destroy() end
-				end
-			end)
 		end
 	end
 
 	local function flingPlayerR()
 		if humanoid and humanoid.Health > 0 and humanoidRootPart then
-			flingToken += 1
-			stopBrakeLoop()
-			stopCarryGlide()
-			local myToken = flingToken
 			local forwardDirection = humanoidRootPart.CFrame.LookVector
 			local bodyVelocity = Instance.new("BodyVelocity")
-			bodyVelocity.Name = "SearFlingBodyVelocity"
 			bodyVelocity.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
 			bodyVelocity.Velocity = (forwardDirection * R_FLING_FORCE) + Vector3.new(0, R_UPWARD_FORCE, 0)
 			bodyVelocity.Parent = humanoidRootPart
 
 			local bodyAngularVelocity = Instance.new("BodyAngularVelocity")
-			bodyAngularVelocity.Name = "SearFlingBodyAngularVelocity"
 			bodyAngularVelocity.MaxTorque = Vector3.new(math.huge, math.huge, math.huge)
 			bodyAngularVelocity.AngularVelocity = Vector3.new(
 				math.random(-R_SPIN_SPEED, R_SPIN_SPEED),
@@ -3516,21 +3323,10 @@ local function runFlingControl()
 
 			Debris:AddItem(bodyVelocity, R_FLING_DURATION)
 			Debris:AddItem(bodyAngularVelocity, R_FLING_DURATION)
-
-			task.delay(R_FLING_DURATION, function()
-				if flingToken == myToken then
-					if bodyVelocity and bodyVelocity.Parent then bodyVelocity:Destroy() end
-					if bodyAngularVelocity and bodyAngularVelocity.Parent then bodyAngularVelocity:Destroy() end
-				end
-			end)
 		end
 	end
 
 	local function createGui()
-		stopBrakeLoop()
-		stopCarryGlide()
-		carryBtnRef = nil
-
 		local playerGui = player:WaitForChild("PlayerGui")
 		local oldGui = playerGui:FindFirstChild("FlingControlUI")
 		if oldGui then
@@ -3543,7 +3339,7 @@ local function runFlingControl()
 		screenGui.ResetOnSpawn = false
 
 		local frame = Instance.new("Frame")
-		frame.Size = UDim2.new(0, 200, 0, 180)
+		frame.Size = UDim2.new(0, 200, 0, 150)
 		frame.Position = UDim2.new(0, 10, 0, 10)
 		frame.BackgroundTransparency = 0.5
 		frame.BackgroundColor3 = Color3.new(0, 0, 0)
@@ -3551,31 +3347,29 @@ local function runFlingControl()
 
 		local function createLabel(text, yPos)
 			local label = Instance.new("TextLabel")
-			label.Size = UDim2.new(1, 0, 0, 28)
+			label.Size = UDim2.new(1, 0, 0, 30)
 			label.Position = UDim2.new(0, 0, 0, yPos)
 			label.BackgroundTransparency = 1
 			label.TextColor3 = Color3.new(1, 1, 1)
 			label.Text = text
-			label.TextSize = 15
+			label.TextSize = 16
 			label.Font = Enum.Font.SourceSansBold
 			label.Parent = frame
 		end
 
 		createLabel("E: main fling", 0)
-		createLabel("F: super fling", 28)
-		createLabel("Q: left fling", 56)
-		createLabel("R: up fling", 84)
-		createLabel("X: momentum brake", 112)
-		createLabel("C: carry glide", 140)
+		createLabel("F: super fling", 30)
+		createLabel("Q: left fling", 60)
+		createLabel("R: up fling", 90)
 
 		-- Mobile touch-friendly pad positioned above the right-side jump area
 		local mobilePad = Instance.new("Frame")
 		mobilePad.Name = "MobileFlingPad"
-		mobilePad.Size = UDim2.new(0, 154, 0, 254)
-		mobilePad.Position = UDim2.new(1, -195, 1, -295)
+		mobilePad.Size = UDim2.new(0, 136, 0, 136)
+		mobilePad.Position = UDim2.new(1, -185, 1, -245)
 		mobilePad.AnchorPoint = Vector2.new(0.5, 0.5)
 		mobilePad.BackgroundColor3 = Color3.fromRGB(20, 20, 25)
-		mobilePad.BackgroundTransparency = 0.3
+		mobilePad.BackgroundTransparency = 0.35
 		mobilePad.Active = true
 		mobilePad.Draggable = true
 		mobilePad.Parent = screenGui
@@ -3587,42 +3381,14 @@ local function runFlingControl()
 		padStroke.Transparency = 0.35
 		padStroke.Parent = mobilePad
 
-		local dragLocked = false
-		local lockBtn = Instance.new("TextButton")
-		lockBtn.Name = "PadLockToggle"
-		lockBtn.Size = UDim2.new(1, -16, 0, 22)
-		lockBtn.Position = UDim2.new(0, 8, 0, 6)
-		lockBtn.BackgroundColor3 = Color3.fromRGB(35, 40, 50)
-		lockBtn.Text = "DRAG: ON (TAP TO LOCK)"
-		lockBtn.Font = Enum.Font.GothamBold
-		lockBtn.TextSize = 10
-		lockBtn.TextColor3 = Color3.fromRGB(164, 220, 255)
-		lockBtn.AutoButtonColor = true
-		lockBtn.Parent = mobilePad
-		Instance.new("UICorner", lockBtn).CornerRadius = UDim.new(0, 6)
-
-		lockBtn.Activated:Connect(function()
-			dragLocked = not dragLocked
-			mobilePad.Draggable = not dragLocked
-			if dragLocked then
-				lockBtn.Text = "LOCKED (TAP TO UNLOCK)"
-				lockBtn.BackgroundColor3 = Color3.fromRGB(75, 35, 35)
-				lockBtn.TextColor3 = Color3.fromRGB(255, 175, 175)
-			else
-				lockBtn.Text = "DRAG: ON (TAP TO LOCK)"
-				lockBtn.BackgroundColor3 = Color3.fromRGB(35, 40, 50)
-				lockBtn.TextColor3 = Color3.fromRGB(164, 220, 255)
-			end
-		end)
-
 		local function createMobileBtn(labelText, xOffset, yOffset, bgColor, callback)
 			local btn = Instance.new("TextButton")
-			btn.Size = UDim2.new(0, 66, 0, 66)
+			btn.Size = UDim2.new(0, 58, 0, 58)
 			btn.Position = UDim2.new(0, xOffset, 0, yOffset)
 			btn.BackgroundColor3 = bgColor
 			btn.Text = labelText
 			btn.Font = Enum.Font.GothamBold
-			btn.TextSize = 12
+			btn.TextSize = 13
 			btn.TextColor3 = Color3.new(1, 1, 1)
 			btn.AutoButtonColor = true
 			btn.Parent = mobilePad
@@ -3638,12 +3404,10 @@ local function runFlingControl()
 			return btn
 		end
 
-		createMobileBtn("E\nMAIN", 8, 34, Color3.fromRGB(35, 45, 65), flingPlayerE)
-		createMobileBtn("F\nSUPER", 80, 34, Color3.fromRGB(75, 30, 45), flingPlayerF)
-		createMobileBtn("Q\nLEFT", 8, 106, Color3.fromRGB(30, 55, 65), flingPlayerQ)
-		createMobileBtn("R\nUP", 80, 106, Color3.fromRGB(45, 35, 70), flingPlayerR)
-		createMobileBtn("X\nBRAKE", 8, 178, Color3.fromRGB(70, 50, 25), applyMomentumBrake)
-		carryBtnRef = createMobileBtn("C\nCARRY", 80, 178, Color3.fromRGB(30, 65, 55), toggleCarryGlide)
+		createMobileBtn("E\nMAIN", 8, 8, Color3.fromRGB(35, 45, 65), flingPlayerE)
+		createMobileBtn("F\nSUPER", 70, 8, Color3.fromRGB(75, 30, 45), flingPlayerF)
+		createMobileBtn("Q\nLEFT", 8, 70, Color3.fromRGB(30, 55, 65), flingPlayerQ)
+		createMobileBtn("R\nUP", 70, 70, Color3.fromRGB(45, 35, 70), flingPlayerR)
 	end
 
 	createGui()
@@ -3658,10 +3422,6 @@ local function runFlingControl()
 				flingPlayerQ()
 			elseif input.KeyCode == Enum.KeyCode.R then
 				flingPlayerR()
-			elseif input.KeyCode == Enum.KeyCode.X then
-				applyMomentumBrake()
-			elseif input.KeyCode == Enum.KeyCode.C then
-				toggleCarryGlide()
 			end
 		end
 	end)
@@ -3674,81 +3434,238 @@ local function runFlingControl()
 	end)
 end
 
--- MainPage (Includes custom script URL/code runner + retained modules)
-local MainPage = UI.CreatePage()
-MainPage.Interactable = false
+-- 4-Tab Hub Container (Parts & Physics | Character & Combat / Utility | Emotes & Animations | Admin & Hubs + Loader)
+local HubShell = Util.Instance("Frame", WindowContent)
+HubShell.AnchorPoint = Vector2.new(0.5, 0.5)
+HubShell.Position = UDim2.new(0.5, 0, 0.5, 0)
+HubShell.Size = UDim2.new(0, 360, 0, 205)
+HubShell.BackgroundTransparency = 0
+HubShell.BackgroundColor3 = Color3.new(0, 0, 0)
+HubShell.BorderSizePixel = 1
+HubShell.BorderColor3 = Color3.new(1, 1, 1)
+HubShell.Visible = true
+HubShell.ZIndex = 0
+HubShell.ClipsDescendants = true
+HubShell.Interactable = false
+AddToRenderStep(function(t)
+	HubShell.BorderColor3 = GetUIColor(t)
+	HubShell.BackgroundColor3 = GetUIBGColor(t)
+end, HubShell)
+
+local TabHeaderBar = Util.Instance("Frame", HubShell)
+TabHeaderBar.Position = UDim2.new(0, 0, 0, 0)
+TabHeaderBar.Size = UDim2.new(1, 0, 0, 28)
+TabHeaderBar.BackgroundTransparency = 1
+TabHeaderBar.BorderSizePixel = 0
+TabHeaderBar.ZIndex = 2
+
+local TabContentArea = Util.Instance("Frame", HubShell)
+TabContentArea.Position = UDim2.new(0, 0, 0, 28)
+TabContentArea.Size = UDim2.new(1, 0, 1, -28)
+TabContentArea.BackgroundTransparency = 1
+TabContentArea.BorderSizePixel = 0
+TabContentArea.ZIndex = 1
+TabContentArea.ClipsDescendants = true
+
+local TabDefs = {
+	{ id = "parts", label = "1.Parts" },
+	{ id = "combat", label = "2.Char" },
+	{ id = "emotes", label = "3.Emotes" },
+	{ id = "admin", label = "4.Admin" },
+}
+
+local PagesById = {}
+local TabBtnsById = {}
+
+for i, def in ipairs(TabDefs) do
+	local btn = Util.Instance("TextButton", TabHeaderBar)
+	local wScale = 1 / #TabDefs
+	btn.Position = UDim2.new((i - 1) * wScale, 2, 0, 2)
+	btn.Size = UDim2.new(wScale, -4, 1, -4)
+	btn.BackgroundTransparency = 0
+	btn.BackgroundColor3 = Color3.new(0, 0, 0)
+	btn.BorderSizePixel = 0
+	btn.Font = Enum.Font.Code
+	btn.TextSize = 12
+	btn.Text = def.label
+	btn.ZIndex = 3
+	RegisterTextLabel(btn)
+	Stylize(btn)
+	TabBtnsById[def.id] = btn
+
+	local page = UI.CreatePage(TabContentArea)
+	page.Visible = (i == 1)
+	PagesById[def.id] = page
+end
+
+local function selectHubTab(tabId)
+	for id, page in pairs(PagesById) do
+		page.Visible = (id == tabId)
+		local btn = TabBtnsById[id]
+		if btn then
+			btn.BackgroundTransparency = (id == tabId) and 0.25 or 0
+		end
+	end
+end
+
+for _, def in ipairs(TabDefs) do
+	TabBtnsById[def.id].Activated:Connect(function()
+		selectHubTab(def.id)
+	end)
+end
+
+local function addUnconfirmedScriptButton(parent, labelText)
+	local btn = UI.CreateButton(parent, labelText .. " (No Verified URL)", 14)
+	btn.Activated:Connect(function()
+		Util.Notify(labelText .. ": no verified raw URL found. Paste one in Tab 4 Loader.")
+	end)
+end
+
+-- TAB 1: Parts & Physics
+do
+	local p1 = PagesById.parts
+	UI.CreateText(p1, "1. Parts & Physics", 14, Enum.TextXAlignment.Left)
+	UI.CreateSeparator(p1)
+
+	local teleBtn = UI.CreateButton(p1, "Telekinesis V5 (pastefy.app)", 14)
+	teleBtn.Activated:Connect(function()
+		runExternalScriptSource("https://pastefy.app/YZoglOyJ/raw", false)
+	end)
+
+	addUnconfirmedScriptButton(p1, "FE Ring Parts V6")
+	addUnconfirmedScriptButton(p1, "Super Ring Parts V4")
+	addUnconfirmedScriptButton(p1, "Black Hole / Part Orbit")
+	addUnconfirmedScriptButton(p1, "Part Magnet / Pull Aura")
+end
+
+-- TAB 2: Character & Combat / Utility
+do
+	local p2 = PagesById.combat
+	UI.CreateText(p2, "2. Character & Combat / Utility", 14, Enum.TextXAlignment.Left)
+	UI.CreateSeparator(p2)
+
+	UI.CreateButton(p2, "Ultra Instinct (Auto Dodge + AntiFall)", 15).Activated:Connect(function()
+		runUltraInstinct()
+	end)
+
+	UI.CreateButton(p2, "Fling Control (E/F/Q/R + Pad)", 15).Activated:Connect(function()
+		runFlingControl()
+	end)
+
+	addUnconfirmedScriptButton(p2, "FE Invincible")
+	addUnconfirmedScriptButton(p2, "FE God Mode")
+	addUnconfirmedScriptButton(p2, "Hitbox Expander")
+	addUnconfirmedScriptButton(p2, "Anti-AFK")
+	addUnconfirmedScriptButton(p2, "Invisible FE")
+end
+
+-- TAB 3: Emotes & Animations
+do
+	local p3 = PagesById.emotes
+	UI.CreateText(p3, "3. Emotes & Animations", 14, Enum.TextXAlignment.Left)
+	UI.CreateSeparator(p3)
+
+	local yd7Btn = UI.CreateButton(p3, "7yd7 Emote & Animation Hub", 14)
+	yd7Btn.Activated:Connect(function()
+		runExternalScriptSource("https://raw.githubusercontent.com/7yd7/Hub/refs/heads/Branch/GUIS/Emotes.lua", false)
+	end)
+
+	addUnconfirmedScriptButton(p3, "FE R15 / R6 Emote GUI")
+	addUnconfirmedScriptButton(p3, "Energize Animation GUI")
+	addUnconfirmedScriptButton(p3, "FE Dance Hub")
+	addUnconfirmedScriptButton(p3, "Universal Emote Picker")
+end
+
+-- TAB 4: Admin & Hubs (plus Loader)
+do
+	local p4 = PagesById.admin
+	UI.CreateText(p4, "4. Admin & Hubs + Loader", 14, Enum.TextXAlignment.Left)
+	UI.CreateSeparator(p4)
+
+	local cerbBtn = UI.CreateButton(p4, "Cerberus Hub", 14)
+	cerbBtn.Activated:Connect(function()
+		runExternalScriptSource("http://getcerberus.com/main.lua", false)
+	end)
+
+	local namelessBtn = UI.CreateButton(p4, "Nameless Admin", 14)
+	namelessBtn.Activated:Connect(function()
+		runExternalScriptSource("https://raw.githubusercontent.com/ltseverydayyou/Nameless-Admin/main/Source.lua", false)
+	end)
+
+	local iyBtn = UI.CreateButton(p4, "Infinite Yield", 14)
+	iyBtn.Activated:Connect(function()
+		runExternalScriptSource("https://raw.githubusercontent.com/EdgeIY/infiniteyield/master/source", false)
+	end)
+
+	local cmdxBtn = UI.CreateButton(p4, "CMD-X (GitHub Source)", 14)
+	cmdxBtn.Activated:Connect(function()
+		runExternalScriptSource("https://raw.githubusercontent.com/CMD-X/CMD-X/master/Source", false)
+	end)
+
+	addUnconfirmedScriptButton(p4, "Fate's Admin")
+
+	UI.CreateSeparator(p4)
+	UI.CreateText(p4, "ScriptBlox URL / Code Loader", 14, Enum.TextXAlignment.Left)
+
+	local externalInputContainer = Util.Instance("Frame", p4)
+	externalInputContainer.AnchorPoint = Vector2.new(0.5, 0)
+	externalInputContainer.Size = UDim2.new(1, 0, 0, 44)
+	externalInputContainer.BackgroundTransparency = 1
+	externalInputContainer.LayoutOrder = #p4:GetChildren()
+
+	local externalBox = Util.Instance("TextBox", externalInputContainer)
+	externalBox.AnchorPoint = Vector2.new(0.5, 0.5)
+	externalBox.Position = UDim2.new(0.5, 0, 0.5, 0)
+	externalBox.Size = UDim2.new(1, -10, 0, 34)
+	externalBox.BackgroundColor3 = Color3.new(0, 0, 0)
+	externalBox.BackgroundTransparency = 0
+	externalBox.BorderSizePixel = 0
+	externalBox.ClearTextOnFocus = false
+	externalBox.TextWrapped = false
+	externalBox.TextTruncate = Enum.TextTruncate.AtEnd
+	externalBox.Font = Enum.Font.Code
+	externalBox.TextSize = 13
+	externalBox.PlaceholderText = "Paste verified raw URL or Lua code..."
+	externalBox.Text = ""
+	RegisterTextLabel(externalBox)
+	Stylize(externalBox)
+
+	UI.CreateButton(p4, "run scriptblox input", 16).Activated:Connect(function()
+		runExternalScriptSource(externalBox.Text, true)
+	end)
+
+	UI.CreateButton(p4, "clear input", 14).Activated:Connect(function()
+		externalBox.Text = ""
+	end)
+
+	UI.CreateSeparator(p4)
+	UI.CreateButton(p4, "< Back to cool scene", 16).Activated:Connect(function()
+		CracktroFrame.Interactable = false
+		CracktroFrame.Visible = true
+		HubShell.Interactable = false
+		local tween = TweenService:Create(CracktroFrame, TweenInfo.new(0.5, Enum.EasingStyle.Cubic, Enum.EasingDirection.In), {
+			Position = UDim2.new(0.5, 0, 0.5, 0),
+		})
+		tween:Play()
+		tween.Completed:Connect(function()
+			CracktroFrame.Interactable = true
+		end)
+	end)
+end
 
 CracktroFrame.InputEnded:Connect(function(input)
 	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
 		if _totalrendertime < 1 then return end
 		CracktroFrame.Interactable = false
 		CracktroFrame.Visible = true
-		MainPage.Interactable = false
+		HubShell.Interactable = false
 		local tween = TweenService:Create(CracktroFrame, TweenInfo.new(0.5, Enum.EasingStyle.Cubic, Enum.EasingDirection.Out), {
 			Position = UDim2.new(0.5, -362, 0.5, 0),
 		})
 		tween:Play()
 		tween.Completed:Connect(function()
 			CracktroFrame.Visible = false
-			MainPage.Interactable = true
+			HubShell.Interactable = true
 		end)
 	end
-end)
-
-UI.CreateText(MainPage, GuiTitle, 15, Enum.TextXAlignment.Right)
-UI.CreateSeparator(MainPage)
-
-UI.CreateButton(MainPage, "ultra instinct", 20).Activated:Connect(function()
-	runUltraInstinct()
-end)
-
-UI.CreateButton(MainPage, "fling control", 20).Activated:Connect(function()
-	runFlingControl()
-end)
-
-UI.CreateSeparator(MainPage)
-UI.CreateText(MainPage, "ScriptBlox URL / Code Loader", 14, Enum.TextXAlignment.Left)
-
-local externalInputContainer = Util.Instance("Frame", MainPage)
-externalInputContainer.AnchorPoint = Vector2.new(0.5, 0)
-externalInputContainer.Size = UDim2.new(1, 0, 0, 44)
-externalInputContainer.BackgroundTransparency = 1
-externalInputContainer.LayoutOrder = #MainPage:GetChildren()
-
-local externalBox = Util.Instance("TextBox", externalInputContainer)
-externalBox.AnchorPoint = Vector2.new(0.5, 0.5)
-externalBox.Position = UDim2.new(0.5, 0, 0.5, 0)
-externalBox.Size = UDim2.new(1, -10, 0, 34)
-externalBox.BackgroundColor3 = Color3.new(0, 0, 0)
-externalBox.BackgroundTransparency = 0
-externalBox.BorderSizePixel = 0
-externalBox.ClearTextOnFocus = false
-externalBox.TextWrapped = false
-externalBox.TextTruncate = Enum.TextTruncate.AtEnd
-externalBox.Font = Enum.Font.Code
-externalBox.TextSize = 13
-externalBox.PlaceholderText = "Paste verified raw URL or Lua code..."
-externalBox.Text = ""
-RegisterTextLabel(externalBox)
-Stylize(externalBox)
-
-UI.CreateButton(MainPage, "run scriptblox input", 18).Activated:Connect(function()
-	runExternalScriptSource(externalBox.Text)
-end)
-
-UI.CreateButton(MainPage, "clear input", 16).Activated:Connect(function()
-	externalBox.Text = ""
-end)
-
-UI.CreateButton(MainPage, " &lt; Back to cool scene", 20).Activated:Connect(function()
-	CracktroFrame.Interactable = false
-	CracktroFrame.Visible = true
-	MainPage.Interactable = false
-	local tween = TweenService:Create(CracktroFrame, TweenInfo.new(0.5, Enum.EasingStyle.Cubic, Enum.EasingDirection.In), {
-		Position = UDim2.new(0.5, 0, 0.5, 0),
-	})
-	tween:Play()
-	tween.Completed:Connect(function()
-		CracktroFrame.Interactable = true
-	end)
 end)
