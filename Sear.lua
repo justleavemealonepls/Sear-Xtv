@@ -264,7 +264,7 @@ UISound.Click.PlaybackSpeed = 1
 local StylizedObjs = {}
 local function Stylize(obj, options)
 	options = options or {}
-	Util.Instance("UICorner", obj).CornerRadius = UDim.new(0, 5)
+	Util.Instance("UICner", obj).CornerRadius = UDim.new(0, 5)
 	local Out = Util.Instance("UIStroke", obj)
 	Out.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	Out.Color = Color3.new(1, 1, 1)
@@ -3213,6 +3213,68 @@ local function runFlingControl()
 	local R_FLING_DURATION = 0.5
 	local R_SPIN_SPEED = 70
 
+	local BRAKE_DAMP_RATE = 9.5
+	local CARRY_DAMP_RATE = 3.2
+	local CARRY_MAX_SPIN = 18
+
+	local carryActive = false
+	local brakeConnection = nil
+	local carryConnection = nil
+	local carryVelocityObj = nil
+	local carryAngularObj = nil
+	local carryPrevPlatformStand = nil
+	local flingToken = 0
+	local carryBtnRef = nil
+
+	local function refreshCarryButtonVisual()
+		if carryBtnRef then
+			if carryActive then
+				carryBtnRef.BackgroundColor3 = Color3.fromRGB(35, 110, 95)
+				carryBtnRef.Text = "C\nCARRY ON"
+			else
+				carryBtnRef.BackgroundColor3 = Color3.fromRGB(30, 65, 55)
+				carryBtnRef.Text = "C\nCARRY"
+			end
+		end
+	end
+
+	local function clearActiveFlingInstances()
+		if not humanoidRootPart then return end
+		for _, child in ipairs(humanoidRootPart:GetChildren()) do
+			if child.Name == "SearFlingBodyVelocity" or child.Name == "SearFlingBodyAngularVelocity" then
+				child:Destroy()
+			end
+		end
+	end
+
+	local function stopBrakeLoop()
+		if brakeConnection then
+			brakeConnection:Disconnect()
+			brakeConnection = nil
+		end
+	end
+
+	local function stopCarryGlide()
+		carryActive = false
+		if carryConnection then
+			carryConnection:Disconnect()
+			carryConnection = nil
+		end
+		if carryVelocityObj and carryVelocityObj.Parent then
+			carryVelocityObj:Destroy()
+		end
+		carryVelocityObj = nil
+		if carryAngularObj and carryAngularObj.Parent then
+			carryAngularObj:Destroy()
+		end
+		carryAngularObj = nil
+		if humanoid and humanoid.Parent and carryPrevPlatformStand ~= nil then
+			humanoid.PlatformStand = carryPrevPlatformStand
+			carryPrevPlatformStand = nil
+		end
+		refreshCarryButtonVisual()
+	end
+
 	local function getCameraAimDirection()
 		local cam = workspace.CurrentCamera
 		if cam then
@@ -3227,15 +3289,112 @@ local function runFlingControl()
 		return Vector3.new(0, 0, -1)
 	end
 
+	local function applyMomentumBrake()
+		if not humanoid or humanoid.Health <= 0 or not humanoidRootPart then return end
+		flingToken += 1
+		stopCarryGlide()
+		clearActiveFlingInstances()
+
+		stopBrakeLoop()
+		local elapsed = 0
+		brakeConnection = RunService.Heartbeat:Connect(function(dt)
+			elapsed += dt
+			if not humanoidRootPart or not humanoidRootPart.Parent or elapsed >= 0.75 then
+				if humanoidRootPart and humanoidRootPart.Parent and elapsed >= 0.75 then
+					humanoidRootPart.AssemblyLinearVelocity = Vector3.zero
+					humanoidRootPart.AssemblyAngularVelocity = Vector3.zero
+				end
+				stopBrakeLoop()
+				return
+			end
+
+			local factor = math.exp(-BRAKE_DAMP_RATE * dt)
+			humanoidRootPart.AssemblyLinearVelocity *= factor
+			humanoidRootPart.AssemblyAngularVelocity *= factor
+
+			if humanoidRootPart.AssemblyLinearVelocity.Magnitude < 1.5 and humanoidRootPart.AssemblyAngularVelocity.Magnitude < 0.5 then
+				humanoidRootPart.AssemblyLinearVelocity = Vector3.zero
+				humanoidRootPart.AssemblyAngularVelocity = Vector3.zero
+				stopBrakeLoop()
+			end
+		end)
+	end
+
+	local function toggleCarryGlide()
+		if carryActive then
+			stopCarryGlide()
+			return
+		end
+		if not humanoid or humanoid.Health <= 0 or not humanoidRootPart then return end
+
+		flingToken += 1
+		stopBrakeLoop()
+		clearActiveFlingInstances()
+
+		carryActive = true
+		carryPrevPlatformStand = humanoid.PlatformStand
+		humanoid.PlatformStand = true
+
+		local currentVel = humanoidRootPart.AssemblyLinearVelocity
+		if currentVel.Magnitude < 8 then
+			currentVel = (getCameraAimDirection() * 35) + Vector3.new(0, 12, 0)
+		end
+
+		local bv = Instance.new("BodyVelocity")
+		bv.Name = "SearCarryBodyVelocity"
+		bv.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
+		bv.Velocity = currentVel
+		bv.Parent = humanoidRootPart
+		carryVelocityObj = bv
+
+		local bav = Instance.new("BodyAngularVelocity")
+		bav.Name = "SearCarryBodyAngularVelocity"
+		bav.MaxTorque = Vector3.new(math.huge, math.huge, math.huge)
+		bav.AngularVelocity = humanoidRootPart.AssemblyAngularVelocity
+		bav.Parent = humanoidRootPart
+		carryAngularObj = bav
+
+		refreshCarryButtonVisual()
+
+		carryConnection = RunService.Heartbeat:Connect(function(dt)
+			if not carryActive or not humanoid or humanoid.Health <= 0 or not humanoidRootPart then
+				stopCarryGlide()
+				return
+			end
+			if not carryVelocityObj or not carryVelocityObj.Parent then
+				stopCarryGlide()
+				return
+			end
+
+			local decay = math.exp(-CARRY_DAMP_RATE * dt)
+			local nextVel = carryVelocityObj.Velocity * decay
+			carryVelocityObj.Velocity = nextVel
+
+			if carryAngularObj and carryAngularObj.Parent then
+				local ang = carryAngularObj.AngularVelocity * decay
+				if ang.Magnitude > CARRY_MAX_SPIN then
+					ang = ang.Unit * CARRY_MAX_SPIN
+				end
+				carryAngularObj.AngularVelocity = ang
+			end
+		end)
+	end
+
 	local function flingPlayerE()
 		if humanoid and humanoid.Health > 0 and humanoidRootPart then
+			flingToken += 1
+			stopBrakeLoop()
+			stopCarryGlide()
+			local myToken = flingToken
 			local forwardDirection = humanoidRootPart.CFrame.LookVector
 			local bodyVelocity = Instance.new("BodyVelocity")
+			bodyVelocity.Name = "SearFlingBodyVelocity"
 			bodyVelocity.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
 			bodyVelocity.Velocity = (forwardDirection * E_FLING_FORCE) + Vector3.new(0, E_UPWARD_FORCE, 0)
 			bodyVelocity.Parent = humanoidRootPart
 
 			local bodyAngularVelocity = Instance.new("BodyAngularVelocity")
+			bodyAngularVelocity.Name = "SearFlingBodyAngularVelocity"
 			bodyAngularVelocity.MaxTorque = Vector3.new(math.huge, math.huge, math.huge)
 			bodyAngularVelocity.AngularVelocity = Vector3.new(
 				math.random(-E_SPIN_SPEED, E_SPIN_SPEED),
@@ -3246,11 +3405,22 @@ local function runFlingControl()
 
 			Debris:AddItem(bodyVelocity, E_FLING_DURATION)
 			Debris:AddItem(bodyAngularVelocity, E_FLING_DURATION)
+
+			task.delay(E_FLING_DURATION, function()
+				if flingToken == myToken then
+					if bodyVelocity and bodyVelocity.Parent then bodyVelocity:Destroy() end
+					if bodyAngularVelocity and bodyAngularVelocity.Parent then bodyAngularVelocity:Destroy() end
+				end
+			end)
 		end
 	end
 
 	local function flingPlayerF()
 		if humanoid and humanoid.Health > 0 and humanoidRootPart then
+			flingToken += 1
+			stopBrakeLoop()
+			stopCarryGlide()
+			local myToken = flingToken
 			local aimDirection = getCameraAimDirection()
 			local prevPlatformStand = humanoid.PlatformStand
 			humanoid.PlatformStand = true
@@ -3259,11 +3429,13 @@ local function runFlingControl()
 			humanoidRootPart.AssemblyAngularVelocity = Vector3.zero
 
 			local bodyVelocity = Instance.new("BodyVelocity")
+			bodyVelocity.Name = "SearFlingBodyVelocity"
 			bodyVelocity.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
 			bodyVelocity.Velocity = (aimDirection * F_FLING_FORCE) + Vector3.new(0, F_UPWARD_FORCE, 0)
 			bodyVelocity.Parent = humanoidRootPart
 
 			local bodyAngularVelocity = Instance.new("BodyAngularVelocity")
+			bodyAngularVelocity.Name = "SearFlingBodyAngularVelocity"
 			bodyAngularVelocity.MaxTorque = Vector3.new(math.huge, math.huge, math.huge)
 			bodyAngularVelocity.AngularVelocity = Vector3.new(
 				math.random(-F_SPIN_SPEED, F_SPIN_SPEED),
@@ -3276,8 +3448,12 @@ local function runFlingControl()
 			Debris:AddItem(bodyAngularVelocity, F_FLING_DURATION)
 
 			task.delay(F_FLING_DURATION, function()
-				if humanoid and humanoid.Parent then
-					humanoid.PlatformStand = prevPlatformStand
+				if flingToken == myToken then
+					if bodyVelocity and bodyVelocity.Parent then bodyVelocity:Destroy() end
+					if bodyAngularVelocity and bodyAngularVelocity.Parent then bodyAngularVelocity:Destroy() end
+					if humanoid and humanoid.Parent then
+						humanoid.PlatformStand = prevPlatformStand
+					end
 				end
 			end)
 		end
@@ -3285,31 +3461,50 @@ local function runFlingControl()
 
 	local function flingPlayerQ()
 		if humanoid and humanoid.Health > 0 and humanoidRootPart then
+			flingToken += 1
+			stopBrakeLoop()
+			stopCarryGlide()
+			local myToken = flingToken
 			local leftDirection = -humanoidRootPart.CFrame.RightVector
 			local bodyVelocity = Instance.new("BodyVelocity")
+			bodyVelocity.Name = "SearFlingBodyVelocity"
 			bodyVelocity.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
 			bodyVelocity.Velocity = (leftDirection * Q_FLING_FORCE) + Vector3.new(0, Q_UPWARD_FORCE, 0)
 			bodyVelocity.Parent = humanoidRootPart
 
 			local bodyAngularVelocity = Instance.new("BodyAngularVelocity")
+			bodyAngularVelocity.Name = "SearFlingBodyAngularVelocity"
 			bodyAngularVelocity.MaxTorque = Vector3.new(0, 0, math.huge)
 			bodyAngularVelocity.AngularVelocity = Vector3.new(0, 0, Q_SPIN_SPEED)
 			bodyAngularVelocity.Parent = humanoidRootPart
 
 			Debris:AddItem(bodyVelocity, Q_FLING_DURATION)
 			Debris:AddItem(bodyAngularVelocity, Q_FLING_DURATION)
+
+			task.delay(Q_FLING_DURATION, function()
+				if flingToken == myToken then
+					if bodyVelocity and bodyVelocity.Parent then bodyVelocity:Destroy() end
+					if bodyAngularVelocity and bodyAngularVelocity.Parent then bodyAngularVelocity:Destroy() end
+				end
+			end)
 		end
 	end
 
 	local function flingPlayerR()
 		if humanoid and humanoid.Health > 0 and humanoidRootPart then
+			flingToken += 1
+			stopBrakeLoop()
+			stopCarryGlide()
+			local myToken = flingToken
 			local forwardDirection = humanoidRootPart.CFrame.LookVector
 			local bodyVelocity = Instance.new("BodyVelocity")
+			bodyVelocity.Name = "SearFlingBodyVelocity"
 			bodyVelocity.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
 			bodyVelocity.Velocity = (forwardDirection * R_FLING_FORCE) + Vector3.new(0, R_UPWARD_FORCE, 0)
 			bodyVelocity.Parent = humanoidRootPart
 
 			local bodyAngularVelocity = Instance.new("BodyAngularVelocity")
+			bodyAngularVelocity.Name = "SearFlingBodyAngularVelocity"
 			bodyAngularVelocity.MaxTorque = Vector3.new(math.huge, math.huge, math.huge)
 			bodyAngularVelocity.AngularVelocity = Vector3.new(
 				math.random(-R_SPIN_SPEED, R_SPIN_SPEED),
@@ -3320,10 +3515,21 @@ local function runFlingControl()
 
 			Debris:AddItem(bodyVelocity, R_FLING_DURATION)
 			Debris:AddItem(bodyAngularVelocity, R_FLING_DURATION)
+
+			task.delay(R_FLING_DURATION, function()
+				if flingToken == myToken then
+					if bodyVelocity and bodyVelocity.Parent then bodyVelocity:Destroy() end
+					if bodyAngularVelocity and bodyAngularVelocity.Parent then bodyAngularVelocity:Destroy() end
+				end
+			end)
 		end
 	end
 
 	local function createGui()
+		stopBrakeLoop()
+		stopCarryGlide()
+		carryBtnRef = nil
+
 		local playerGui = player:WaitForChild("PlayerGui")
 		local oldGui = playerGui:FindFirstChild("FlingControlUI")
 		if oldGui then
@@ -3336,7 +3542,7 @@ local function runFlingControl()
 		screenGui.ResetOnSpawn = false
 
 		local frame = Instance.new("Frame")
-		frame.Size = UDim2.new(0, 200, 0, 150)
+		frame.Size = UDim2.new(0, 200, 0, 180)
 		frame.Position = UDim2.new(0, 10, 0, 10)
 		frame.BackgroundTransparency = 0.5
 		frame.BackgroundColor3 = Color3.new(0, 0, 0)
@@ -3344,26 +3550,28 @@ local function runFlingControl()
 
 		local function createLabel(text, yPos)
 			local label = Instance.new("TextLabel")
-			label.Size = UDim2.new(1, 0, 0, 30)
+			label.Size = UDim2.new(1, 0, 0, 28)
 			label.Position = UDim2.new(0, 0, 0, yPos)
 			label.BackgroundTransparency = 1
 			label.TextColor3 = Color3.new(1, 1, 1)
 			label.Text = text
-			label.TextSize = 16
+			label.TextSize = 15
 			label.Font = Enum.Font.SourceSansBold
 			label.Parent = frame
 		end
 
 		createLabel("E: main fling", 0)
-		createLabel("F: super fling", 30)
-		createLabel("Q: left fling", 60)
-		createLabel("R: up fling", 90)
+		createLabel("F: super fling", 28)
+		createLabel("Q: left fling", 56)
+		createLabel("R: up fling", 84)
+		createLabel("X: momentum brake", 112)
+		createLabel("C: carry glide", 140)
 
 		-- Mobile touch-friendly pad positioned above the right-side jump area
 		local mobilePad = Instance.new("Frame")
 		mobilePad.Name = "MobileFlingPad"
-		mobilePad.Size = UDim2.new(0, 136, 0, 136)
-		mobilePad.Position = UDim2.new(1, -185, 1, -245)
+		mobilePad.Size = UDim2.new(0, 136, 0, 204)
+		mobilePad.Position = UDim2.new(1, -185, 1, -280)
 		mobilePad.AnchorPoint = Vector2.new(0.5, 0.5)
 		mobilePad.BackgroundColor3 = Color3.fromRGB(20, 20, 25)
 		mobilePad.BackgroundTransparency = 0.35
@@ -3385,7 +3593,7 @@ local function runFlingControl()
 			btn.BackgroundColor3 = bgColor
 			btn.Text = labelText
 			btn.Font = Enum.Font.GothamBold
-			btn.TextSize = 13
+			btn.TextSize = 12
 			btn.TextColor3 = Color3.new(1, 1, 1)
 			btn.AutoButtonColor = true
 			btn.Parent = mobilePad
@@ -3405,6 +3613,8 @@ local function runFlingControl()
 		createMobileBtn("F\nSUPER", 70, 8, Color3.fromRGB(75, 30, 45), flingPlayerF)
 		createMobileBtn("Q\nLEFT", 8, 70, Color3.fromRGB(30, 55, 65), flingPlayerQ)
 		createMobileBtn("R\nUP", 70, 70, Color3.fromRGB(45, 35, 70), flingPlayerR)
+		createMobileBtn("X\nBRAKE", 8, 132, Color3.fromRGB(70, 50, 25), applyMomentumBrake)
+		carryBtnRef = createMobileBtn("C\nCARRY", 70, 132, Color3.fromRGB(30, 65, 55), toggleCarryGlide)
 	end
 
 	createGui()
@@ -3419,6 +3629,10 @@ local function runFlingControl()
 				flingPlayerQ()
 			elseif input.KeyCode == Enum.KeyCode.R then
 				flingPlayerR()
+			elseif input.KeyCode == Enum.KeyCode.X then
+				applyMomentumBrake()
+			elseif input.KeyCode == Enum.KeyCode.C then
+				toggleCarryGlide()
 			end
 		end
 	end)
