@@ -862,6 +862,54 @@ function UI.CreateButton(parent, text, size)
 	return Button, ButtonText
 end
 
+-- Safe External Script Runner for verified URLs or code
+local _loadedExternalSources = {}
+local function runExternalScriptSource(rawInput)
+	local trimmed = tostring(rawInput or ""):match("^%s*(.-)%s*$")
+	if trimmed == "" then
+		Util.Notify("Paste a script URL or Lua snippet first.")
+		return
+	end
+	if _loadedExternalSources[trimmed] then
+		Util.Notify("Script source already executed in this session.")
+		return
+	end
+	if type(loadstring) ~= "function" then
+		Util.Notify("loadstring is unavailable in this environment.")
+		return
+	end
+
+	local codeToRun = trimmed
+	if trimmed:match("^https?://") then
+		local httpOk, body = pcall(function()
+			return game:HttpGet(trimmed)
+		end)
+		if not httpOk or type(body) ~= "string" or body == "" then
+			Util.Notify("Failed to fetch URL: " .. tostring(body))
+			warn("[Sear Loader] HttpGet error:", body)
+			return
+		end
+		codeToRun = body
+	end
+
+	local compiled, compileErr = loadstring(codeToRun)
+	if not compiled then
+		Util.Notify("Compile error: " .. tostring(compileErr))
+		warn("[Sear Loader] Compile error:", compileErr)
+		return
+	end
+
+	_loadedExternalSources[trimmed] = true
+	local runOk, runErr = pcall(compiled)
+	if not runOk then
+		Util.Notify("Runtime error: " .. tostring(runErr))
+		warn("[Sear Loader] Runtime error:", runErr)
+		return
+	end
+
+	Util.Notify("External script executed.")
+end
+
 -- Ultra Instinct Module (Runs once on button activation)
 local _ultraInstinctLoaded = false
 local function runUltraInstinct()
@@ -3352,7 +3400,7 @@ local function runFlingControl()
 	end)
 end
 
--- MainPage (Only "< Back to cool scene" button retained)
+-- MainPage (Includes custom script URL/code runner + retained modules)
 local MainPage = UI.CreatePage()
 MainPage.Interactable = false
 
@@ -3382,6 +3430,40 @@ end)
 
 UI.CreateButton(MainPage, "fling control", 20).Activated:Connect(function()
 	runFlingControl()
+end)
+
+UI.CreateSeparator(MainPage)
+UI.CreateText(MainPage, "ScriptBlox URL / Code Loader", 14, Enum.TextXAlignment.Left)
+
+local externalInputContainer = Util.Instance("Frame", MainPage)
+externalInputContainer.AnchorPoint = Vector2.new(0.5, 0)
+externalInputContainer.Size = UDim2.new(1, 0, 0, 44)
+externalInputContainer.BackgroundTransparency = 1
+externalInputContainer.LayoutOrder = #MainPage:GetChildren()
+
+local externalBox = Util.Instance("TextBox", externalInputContainer)
+externalBox.AnchorPoint = Vector2.new(0.5, 0.5)
+externalBox.Position = UDim2.new(0.5, 0, 0.5, 0)
+externalBox.Size = UDim2.new(1, -10, 0, 34)
+externalBox.BackgroundColor3 = Color3.new(0, 0, 0)
+externalBox.BackgroundTransparency = 0
+externalBox.BorderSizePixel = 0
+externalBox.ClearTextOnFocus = false
+externalBox.TextWrapped = false
+externalBox.TextTruncate = Enum.TextTruncate.AtEnd
+externalBox.Font = Enum.Font.Code
+externalBox.TextSize = 13
+externalBox.PlaceholderText = "Paste verified raw URL or Lua code..."
+externalBox.Text = ""
+RegisterTextLabel(externalBox)
+Stylize(externalBox)
+
+UI.CreateButton(MainPage, "run scriptblox input", 18).Activated:Connect(function()
+	runExternalScriptSource(externalBox.Text)
+end)
+
+UI.CreateButton(MainPage, "clear input", 16).Activated:Connect(function()
+	externalBox.Text = ""
 end)
 
 UI.CreateButton(MainPage, " &lt; Back to cool scene", 20).Activated:Connect(function()
