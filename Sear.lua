@@ -1,7 +1,7 @@
 if _G.SearGUILoaded then return end
 _G.SearGUILoaded = true
 
-local SearVersion = "b.918"
+local SearVersion = "b.939"
 local GuiTitle = "Sear Xtv | Beta Version [" .. SearVersion .. "]"
 
 local Debris = cloneref(game:GetService("Debris"))
@@ -3198,9 +3198,10 @@ local function runFlingControl()
 	local E_FLING_DURATION = 0.4
 	local E_SPIN_SPEED = 60
 
-	local F_FLING_FORCE = 100
-	local F_FLING_DURATION = 0.35
-	local F_SPIN_SPEED = 50
+	local F_FLING_FORCE = 420
+	local F_UPWARD_FORCE = 140
+	local F_FLING_DURATION = 0.45
+	local F_SPIN_SPEED = 240
 
 	local Q_FLING_FORCE = 60
 	local Q_UPWARD_FORCE = 40
@@ -3211,6 +3212,20 @@ local function runFlingControl()
 	local R_UPWARD_FORCE = 80
 	local R_FLING_DURATION = 0.5
 	local R_SPIN_SPEED = 70
+
+	local function getCameraAimDirection()
+		local cam = workspace.CurrentCamera
+		if cam then
+			local dir = cam.CFrame.LookVector
+			if dir.Magnitude > 1e-4 then
+				return dir.Unit
+			end
+		end
+		if humanoidRootPart then
+			return humanoidRootPart.CFrame.LookVector
+		end
+		return Vector3.new(0, 0, -1)
+	end
 
 	local function flingPlayerE()
 		if humanoid and humanoid.Health > 0 and humanoidRootPart then
@@ -3236,19 +3251,35 @@ local function runFlingControl()
 
 	local function flingPlayerF()
 		if humanoid and humanoid.Health > 0 and humanoidRootPart then
-			local forwardDirection = humanoidRootPart.CFrame.LookVector
+			local aimDirection = getCameraAimDirection()
+			local prevPlatformStand = humanoid.PlatformStand
+			humanoid.PlatformStand = true
+
+			humanoidRootPart.AssemblyLinearVelocity = Vector3.zero
+			humanoidRootPart.AssemblyAngularVelocity = Vector3.zero
+
 			local bodyVelocity = Instance.new("BodyVelocity")
-			bodyVelocity.MaxForce = Vector3.new(math.huge, 0, math.huge)
-			bodyVelocity.Velocity = forwardDirection * F_FLING_FORCE
+			bodyVelocity.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
+			bodyVelocity.Velocity = (aimDirection * F_FLING_FORCE) + Vector3.new(0, F_UPWARD_FORCE, 0)
 			bodyVelocity.Parent = humanoidRootPart
 
 			local bodyAngularVelocity = Instance.new("BodyAngularVelocity")
-			bodyAngularVelocity.MaxTorque = Vector3.new(math.huge, 0, 0)
-			bodyAngularVelocity.AngularVelocity = Vector3.new(F_SPIN_SPEED, 0, 0)
+			bodyAngularVelocity.MaxTorque = Vector3.new(math.huge, math.huge, math.huge)
+			bodyAngularVelocity.AngularVelocity = Vector3.new(
+				math.random(-F_SPIN_SPEED, F_SPIN_SPEED),
+				math.random(-F_SPIN_SPEED, F_SPIN_SPEED),
+				math.random(-F_SPIN_SPEED, F_SPIN_SPEED)
+			)
 			bodyAngularVelocity.Parent = humanoidRootPart
 
 			Debris:AddItem(bodyVelocity, F_FLING_DURATION)
 			Debris:AddItem(bodyAngularVelocity, F_FLING_DURATION)
+
+			task.delay(F_FLING_DURATION, function()
+				if humanoid and humanoid.Parent then
+					humanoid.PlatformStand = prevPlatformStand
+				end
+			end)
 		end
 	end
 
