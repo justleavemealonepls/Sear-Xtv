@@ -98,7 +98,8 @@ end
 Util.ForceTextSize = function(inst)
 	if inst:IsA("TextLabel") then
 		local original = inst.TextSize
-		local conn conn = RunService.PreRender:Connect(function()
+		local conn
+		conn = RunService.PreRender:Connect(function()
 			local size = GuiService.PreferredTextSize.Name
 			if size == "Medium" then
 				inst.TextSize = original
@@ -264,7 +265,7 @@ UISound.Click.PlaybackSpeed = 1
 local StylizedObjs = {}
 local function Stylize(obj, options)
 	options = options or {}
-	Util.Instance("UICner", obj).CornerRadius = UDim.new(0, 5)
+	Util.Instance("UICorner", obj).CornerRadius = UDim.new(0, 5)
 	local Out = Util.Instance("UIStroke", obj)
 	Out.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	Out.Color = Color3.new(1, 1, 1)
@@ -3570,11 +3571,11 @@ local function runFlingControl()
 		-- Mobile touch-friendly pad positioned above the right-side jump area
 		local mobilePad = Instance.new("Frame")
 		mobilePad.Name = "MobileFlingPad"
-		mobilePad.Size = UDim2.new(0, 136, 0, 204)
-		mobilePad.Position = UDim2.new(1, -185, 1, -280)
+		mobilePad.Size = UDim2.new(0, 154, 0, 254)
+		mobilePad.Position = UDim2.new(1, -195, 1, -295)
 		mobilePad.AnchorPoint = Vector2.new(0.5, 0.5)
 		mobilePad.BackgroundColor3 = Color3.fromRGB(20, 20, 25)
-		mobilePad.BackgroundTransparency = 0.35
+		mobilePad.BackgroundTransparency = 0.3
 		mobilePad.Active = true
 		mobilePad.Draggable = true
 		mobilePad.Parent = screenGui
@@ -3586,9 +3587,37 @@ local function runFlingControl()
 		padStroke.Transparency = 0.35
 		padStroke.Parent = mobilePad
 
+		local dragLocked = false
+		local lockBtn = Instance.new("TextButton")
+		lockBtn.Name = "PadLockToggle"
+		lockBtn.Size = UDim2.new(1, -16, 0, 22)
+		lockBtn.Position = UDim2.new(0, 8, 0, 6)
+		lockBtn.BackgroundColor3 = Color3.fromRGB(35, 40, 50)
+		lockBtn.Text = "DRAG: ON (TAP TO LOCK)"
+		lockBtn.Font = Enum.Font.GothamBold
+		lockBtn.TextSize = 10
+		lockBtn.TextColor3 = Color3.fromRGB(164, 220, 255)
+		lockBtn.AutoButtonColor = true
+		lockBtn.Parent = mobilePad
+		Instance.new("UICorner", lockBtn).CornerRadius = UDim.new(0, 6)
+
+		lockBtn.Activated:Connect(function()
+			dragLocked = not dragLocked
+			mobilePad.Draggable = not dragLocked
+			if dragLocked then
+				lockBtn.Text = "LOCKED (TAP TO UNLOCK)"
+				lockBtn.BackgroundColor3 = Color3.fromRGB(75, 35, 35)
+				lockBtn.TextColor3 = Color3.fromRGB(255, 175, 175)
+			else
+				lockBtn.Text = "DRAG: ON (TAP TO LOCK)"
+				lockBtn.BackgroundColor3 = Color3.fromRGB(35, 40, 50)
+				lockBtn.TextColor3 = Color3.fromRGB(164, 220, 255)
+			end
+		end)
+
 		local function createMobileBtn(labelText, xOffset, yOffset, bgColor, callback)
 			local btn = Instance.new("TextButton")
-			btn.Size = UDim2.new(0, 58, 0, 58)
+			btn.Size = UDim2.new(0, 66, 0, 66)
 			btn.Position = UDim2.new(0, xOffset, 0, yOffset)
 			btn.BackgroundColor3 = bgColor
 			btn.Text = labelText
@@ -3609,12 +3638,12 @@ local function runFlingControl()
 			return btn
 		end
 
-		createMobileBtn("E\nMAIN", 8, 8, Color3.fromRGB(35, 45, 65), flingPlayerE)
-		createMobileBtn("F\nSUPER", 70, 8, Color3.fromRGB(75, 30, 45), flingPlayerF)
-		createMobileBtn("Q\nLEFT", 8, 70, Color3.fromRGB(30, 55, 65), flingPlayerQ)
-		createMobileBtn("R\nUP", 70, 70, Color3.fromRGB(45, 35, 70), flingPlayerR)
-		createMobileBtn("X\nBRAKE", 8, 132, Color3.fromRGB(70, 50, 25), applyMomentumBrake)
-		carryBtnRef = createMobileBtn("C\nCARRY", 70, 132, Color3.fromRGB(30, 65, 55), toggleCarryGlide)
+		createMobileBtn("E\nMAIN", 8, 34, Color3.fromRGB(35, 45, 65), flingPlayerE)
+		createMobileBtn("F\nSUPER", 80, 34, Color3.fromRGB(75, 30, 45), flingPlayerF)
+		createMobileBtn("Q\nLEFT", 8, 106, Color3.fromRGB(30, 55, 65), flingPlayerQ)
+		createMobileBtn("R\nUP", 80, 106, Color3.fromRGB(45, 35, 70), flingPlayerR)
+		createMobileBtn("X\nBRAKE", 8, 178, Color3.fromRGB(70, 50, 25), applyMomentumBrake)
+		carryBtnRef = createMobileBtn("C\nCARRY", 80, 178, Color3.fromRGB(30, 65, 55), toggleCarryGlide)
 	end
 
 	createGui()
