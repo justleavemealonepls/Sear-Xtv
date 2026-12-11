@@ -313,12 +313,12 @@ end
 
 local ForceUIColor = nil
 local ForceUIBGColor = nil
-local BlackholeThemeEnabled = false
-local BlackholeBackdrop
-local BlackholeLoopThread
+local DarkThemeEnabled = false
+local DarkBackdrop
+local DarkLoopThread
 
 local function GetUIColor(t)
-	if BlackholeThemeEnabled then
+	if DarkThemeEnabled then
 		local pulse = 0.72 + math.sin(t * 2.2) * 0.22
 		return Color3.fromRGB(
 			math.clamp(math.floor(215 * pulse + 40), 0, 255),
@@ -340,7 +340,7 @@ local function GetUIColor(t)
 end
 
 local function GetUIBGColor(t)
-	if BlackholeThemeEnabled then
+	if DarkThemeEnabled then
 		local drift = 6 + math.sin(t * 1.4) * 3
 		return Color3.fromRGB(math.floor(drift), math.floor(drift), math.floor(drift + 3))
 	end
@@ -384,7 +384,7 @@ local function UpdateGrads(t)
 		local obj, Out, Glos, options = grad.obj, grad.Out, grad.Glos, grad.options
 		Out.Color = c
 		obj.BackgroundColor3 = options.Depthed and bgcd or bgc
-		if BlackholeThemeEnabled and obj:IsA("GuiObject") and obj ~= UIMainFrame then
+		if DarkThemeEnabled and obj:IsA("GuiObject") and obj ~= UIMainFrame then
 			obj.BackgroundTransparency = math.max(obj.BackgroundTransparency, 0.45)
 		end
 		for _, v in Glos do
@@ -405,19 +405,20 @@ local UIMainWindow, WindowContent do
 	UIMainWindow.BorderSizePixel = 0
 	Stylize(UIMainWindow, { Glow = true })
 
-	BlackholeBackdrop = Util.Instance("VideoFrame", UIMainWindow)
-	BlackholeBackdrop.Name = "BlackholeBackdrop"
-	BlackholeBackdrop.AnchorPoint = Vector2.new(0.5, 0.5)
-	BlackholeBackdrop.Position = UDim2.new(0.5, 0, 0.5, 0)
-	BlackholeBackdrop.Size = UDim2.new(1, 0, 1, 0)
-	BlackholeBackdrop.BackgroundColor3 = Color3.new(0, 0, 0)
-	BlackholeBackdrop.BackgroundTransparency = 0
-	BlackholeBackdrop.BorderSizePixel = 0
-	BlackholeBackdrop.Looped = true
-	BlackholeBackdrop.Volume = 0
-	BlackholeBackdrop.Visible = false
-	BlackholeBackdrop.ZIndex = -1
-	Util.Instance("UICorner", BlackholeBackdrop).CornerRadius = UDim.new(0, 5)
+	DarkBackdrop = Util.Instance("VideoFrame", UIMainWindow)
+	DarkBackdrop.Name = "DarkBackdrop"
+	DarkBackdrop.AnchorPoint = Vector2.new(0.5, 0.5)
+	DarkBackdrop.Position = UDim2.new(0.5, 0, 0.5, 0)
+	DarkBackdrop.Size = UDim2.new(1, 0, 1, 0)
+	DarkBackdrop.BackgroundColor3 = Color3.new(0, 0, 0)
+	DarkBackdrop.BackgroundTransparency = 0
+	DarkBackdrop.BorderSizePixel = 0
+	DarkBackdrop.Looped = true
+	DarkBackdrop.Volume = 0
+	DarkBackdrop.Playing = false
+	DarkBackdrop.Visible = false
+	DarkBackdrop.ZIndex = -1
+	Util.Instance("UICorner", DarkBackdrop).CornerRadius = UDim.new(0, 5)
 
 	local _clicksndclicked = false
 	UserInputService.InputEnded:Connect(function(input)
@@ -988,6 +989,12 @@ local function runUltraInstinct()
 	local antiFallScanRadius = 60
 	local antiFallCooldown = 0.15
 	local vfxQuality = "HIGH"
+
+	local loserCantCatchMeEnabled = false
+	local loserEvadeRadius = 18
+	local loserTeleportRadius = 500
+	local loserTeleportInterval = 0.18
+	local lastLoserTeleportTime = 0
 
 	local dodgeEnabled = false
 	local canAntiFall = true
@@ -1937,6 +1944,55 @@ local function runUltraInstinct()
 		end)
 	end
 
+	local function triggerLoserTeleport(threatPositions)
+		if not humanoid or not hrp or humanoid.Health <= 0 then return end
+		local originPos = hrp.Position
+		local chosenSpot = nil
+
+		for _ = 1, 24 do
+			local angle = math.rad(math.random(0, 359))
+			local dist = math.random(90, loserTeleportRadius)
+			local candidateXZ = Vector3.new(
+				originPos.X + math.cos(angle) * dist,
+				originPos.Y + 25,
+				originPos.Z + math.sin(angle) * dist
+			)
+			local standPos = findGroundStandPos(candidateXZ, 260, true)
+			if standPos then
+				local clearFromThreats = true
+				if threatPositions then
+					for _, tPos in ipairs(threatPositions) do
+						if (standPos - tPos).Magnitude < loserEvadeRadius * 2.5 then
+							clearFromThreats = false
+							break
+						end
+					end
+				end
+				if clearFromThreats then
+					chosenSpot = standPos
+					break
+				end
+			end
+		end
+
+		if not chosenSpot then
+			local fallbackAngle = math.rad(math.random(0, 359))
+			local fallbackDist = math.random(120, loserTeleportRadius)
+			chosenSpot = originPos + Vector3.new(math.cos(fallbackAngle) * fallbackDist, 4, math.sin(fallbackAngle) * fallbackDist)
+		end
+
+		if activeDodgeTween then
+			activeDodgeTween:Cancel()
+			activeDodgeTween = nil
+		end
+
+		emitDodgeVFX()
+		playNextInstinctSound()
+		hrp.AssemblyLinearVelocity = Vector3.zero
+		hrp.AssemblyAngularVelocity = Vector3.zero
+		hrp.CFrame = CFrame.new(chosenSpot) * (hrp.CFrame - hrp.CFrame.Position)
+	end
+
 	local function findNearestSafeSpot()
 		if not hrp or not character then return nil end
 
@@ -2333,6 +2389,26 @@ local function runUltraInstinct()
 	randomDodgeStroke.Thickness = 1.5
 	randomDodgeStroke.Transparency = 0.35
 	randomDodgeStroke.Parent = randomDodgeBtn
+
+	local loserBtn = Instance.new("TextButton")
+	loserBtn.Name = "LoserCantCatchMeButton"
+	loserBtn.Size = UDim2.new(0, 118, 0, 28)
+	loserBtn.Position = UDim2.new(0.5, 0, 0, -78)
+	loserBtn.AnchorPoint = Vector2.new(0.5, 0.5)
+	loserBtn.BackgroundColor3 = Color3.fromRGB(30, 30, 35)
+	loserBtn.AutoButtonColor = false
+	loserBtn.Text = "LOSER CAN'T CATCH ME: OFF"
+	loserBtn.Font = Enum.Font.GothamBold
+	loserBtn.TextSize = 8
+	loserBtn.TextColor3 = Color3.fromRGB(255, 120, 120)
+	loserBtn.Parent = buttonContainer
+	Instance.new("UICorner", loserBtn).CornerRadius = UDim.new(0, 8)
+
+	local loserBtnStroke = Instance.new("UIStroke")
+	loserBtnStroke.Color = Color3.fromRGB(255, 50, 50)
+	loserBtnStroke.Thickness = 1.5
+	loserBtnStroke.Transparency = 0.35
+	loserBtnStroke.Parent = loserBtn
 
 	local outerGlow = Instance.new("Frame")
 	outerGlow.Size = UDim2.new(1, 20, 1, 20)
@@ -2877,6 +2953,12 @@ local function runUltraInstinct()
 		antiFallRowStroke.Color = antiFallEnabled and Color3.fromRGB(0, 200, 255) or Color3.fromRGB(55, 55, 68)
 	end
 
+	local function refreshLoserBtnUI()
+		loserBtn.Text = loserCantCatchMeEnabled and "LOSER CAN'T CATCH ME: ON" or "LOSER CAN'T CATCH ME: OFF"
+		loserBtn.TextColor3 = loserCantCatchMeEnabled and Color3.fromRGB(0, 220, 255) or Color3.fromRGB(255, 120, 120)
+		loserBtnStroke.Color = loserCantCatchMeEnabled and Color3.fromRGB(0, 200, 255) or Color3.fromRGB(255, 50, 50)
+	end
+
 	local function startPulse()
 		if pulseConnection then return end
 		local t = 0
@@ -2946,6 +3028,7 @@ local function runUltraInstinct()
 
 	refreshAutoToggleUI()
 	refreshAntiFallUI()
+	refreshLoserBtnUI()
 	applyVfxQuality(vfxQuality)
 	animateButtonToggle(dodgeEnabled)
 
@@ -2992,6 +3075,12 @@ local function runUltraInstinct()
 
 	randomDodgeBtn.MouseButton1Click:Connect(triggerRandomDodgeBurst)
 
+	loserBtn.MouseButton1Click:Connect(function()
+		loserCantCatchMeEnabled = not loserCantCatchMeEnabled
+		refreshLoserBtnUI()
+		warn("Loser Can't Catch Me:", loserCantCatchMeEnabled and "ON" or "OFF")
+	end)
+
 	autoToggleBtn.MouseButton1Click:Connect(function()
 		syncDodgeState(not dodgeEnabled, "via Settings")
 	end)
@@ -3035,6 +3124,34 @@ local function runUltraInstinct()
 	RunService.Heartbeat:Connect(function(deltaTime)
 		if not character or not hrp or not humanoid or humanoid.Health <= 0 then
 			return
+		end
+
+		if loserCantCatchMeEnabled then
+			local nowTp = os.clock()
+			if nowTp - lastLoserTeleportTime >= loserTeleportInterval then
+				local myPos = hrp.Position
+				local closeThreatPositions = {}
+				for _, otherPlayer in ipairs(Players:GetPlayers()) do
+					if otherPlayer ~= player then
+						local otherChar = otherPlayer.Character
+						local otherRoot = otherChar and otherChar:FindFirstChild("HumanoidRootPart")
+						local otherHum = otherChar and otherChar:FindFirstChildOfClass("Humanoid")
+						if otherRoot and otherHum and otherHum.Health > 0 then
+							local dist = (otherRoot.Position - myPos).Magnitude
+							local hasTool = otherChar:FindFirstChildOfClass("Tool") ~= nil
+							local isAggressive = (otherPlayer.Team ~= player.Team) or hasTool or (otherRoot.AssemblyLinearVelocity.Magnitude > 24)
+							if dist <= loserEvadeRadius and isAggressive then
+								table.insert(closeThreatPositions, otherRoot.Position)
+							end
+						end
+					end
+				end
+				if #closeThreatPositions > 0 then
+					lastLoserTeleportTime = nowTp
+					triggerLoserTeleport(closeThreatPositions)
+					return
+				end
+			end
 		end
 
 		if antiFallEnabled and canAntiFall and not antiFallPending then
@@ -3468,7 +3585,7 @@ TabContentArea.ClipsDescendants = true
 
 local TabDefs = {
 	{ id = "main", label = "Main" },
-	{ id = "theme", label = "Theme" },
+	{ id = "theme", label = "Dark Theme" },
 }
 
 local PagesById = {}
@@ -3519,8 +3636,8 @@ local function bindUrlButton(parent, labelText, url)
 	return btn
 end
 
-local function setBlackholeTheme(enabled, videoPathOverride)
-	BlackholeThemeEnabled = enabled
+local function setDarkTheme(enabled, videoPathOverride)
+	DarkThemeEnabled = enabled
 	if enabled then
 		ForceUIColor = Color3.fromRGB(220, 230, 245)
 		ForceUIBGColor = Color3.fromRGB(8, 8, 12)
@@ -3529,7 +3646,7 @@ local function setBlackholeTheme(enabled, videoPathOverride)
 		for _, page in pairs(PagesById) do
 			page.BackgroundTransparency = 0.65
 		end
-		if BlackholeBackdrop then
+		if DarkBackdrop then
 			local chosenPath = tostring(videoPathOverride or "")
 			if chosenPath == "" and type(isfile) == "function" and type(getcustomasset) == "function" then
 				local candidates = {
@@ -3551,21 +3668,23 @@ local function setBlackholeTheme(enabled, videoPathOverride)
 				end
 			end
 			if chosenPath ~= "" then
-				BlackholeBackdrop.Video = chosenPath
-				BlackholeBackdrop.Visible = true
+				DarkBackdrop.Video = chosenPath
+				DarkBackdrop.Visible = true
+				DarkBackdrop.Playing = true
 				pcall(function()
-					BlackholeBackdrop:Play()
+					DarkBackdrop:Play()
 				end)
 			else
-				BlackholeBackdrop.Visible = false
+				DarkBackdrop.Playing = false
+				DarkBackdrop.Visible = false
 			end
 		end
-		if not BlackholeLoopThread then
-			BlackholeLoopThread = task.spawn(function()
-				while BlackholeThemeEnabled do
+		if not DarkLoopThread then
+			DarkLoopThread = task.spawn(function()
+				while DarkThemeEnabled do
 					task.wait(0.25)
 				end
-				BlackholeLoopThread = nil
+				DarkLoopThread = nil
 			end)
 		end
 	else
@@ -3576,11 +3695,12 @@ local function setBlackholeTheme(enabled, videoPathOverride)
 		for _, page in pairs(PagesById) do
 			page.BackgroundTransparency = 0
 		end
-		if BlackholeBackdrop then
+		if DarkBackdrop then
+			DarkBackdrop.Playing = false
 			pcall(function()
-				BlackholeBackdrop:Pause()
+				DarkBackdrop:Pause()
 			end)
-			BlackholeBackdrop.Visible = false
+			DarkBackdrop.Visible = false
 		end
 	end
 end
@@ -3662,13 +3782,13 @@ do
 	end)
 end
 
--- THEME TAB: Blackhole GUI Theme & Video Backdrop
+-- DARK THEME TAB
 do
 	local pTheme = PagesById.theme
-	UI.CreateText(pTheme, "Theme - Blackhole", 14, Enum.TextXAlignment.Left)
+	UI.CreateText(pTheme, "Dark Theme", 14, Enum.TextXAlignment.Left)
 	UI.CreateSeparator(pTheme)
 
-	local _, toggleLabel = UI.CreateButton(pTheme, "Blackhole Theme: OFF", 15)
+	local _, toggleLabel = UI.CreateButton(pTheme, "Dark Theme: OFF", 15)
 	local videoBoxContainer = Util.Instance("Frame", pTheme)
 	videoBoxContainer.AnchorPoint = Vector2.new(0.5, 0)
 	videoBoxContainer.Size = UDim2.new(1, 0, 0, 44)
@@ -3694,21 +3814,21 @@ do
 
 	local toggleBtn = toggleLabel.Parent
 	toggleBtn.Activated:Connect(function()
-		local nextState = not BlackholeThemeEnabled
+		local nextState = not DarkThemeEnabled
 		local customVideo = tostring(videoPathBox.Text or ""):match("^%s*(.-)%s*$")
-		setBlackholeTheme(nextState, customVideo)
-		toggleLabel.Text = nextState and "Blackhole Theme: ON" or "Blackhole Theme: OFF"
+		setDarkTheme(nextState, customVideo)
+		toggleLabel.Text = nextState and "Dark Theme: ON" or "Dark Theme: OFF"
 	end)
 
 	UI.CreateButton(pTheme, "Apply Video Backdrop", 14).Activated:Connect(function()
 		local customVideo = tostring(videoPathBox.Text or ""):match("^%s*(.-)%s*$")
-		setBlackholeTheme(true, customVideo)
-		toggleLabel.Text = "Blackhole Theme: ON"
+		setDarkTheme(true, customVideo)
+		toggleLabel.Text = "Dark Theme: ON"
 	end)
 
 	UI.CreateButton(pTheme, "Reset Default Theme", 14).Activated:Connect(function()
-		setBlackholeTheme(false, "")
-		toggleLabel.Text = "Blackhole Theme: OFF"
+		setDarkTheme(false, "")
+		toggleLabel.Text = "Dark Theme: OFF"
 	end)
 end
 
