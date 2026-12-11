@@ -3469,7 +3469,7 @@ TabContentArea.ClipsDescendants = true
 
 local TabDefs = {
 	{ id = "main", label = "Main" },
-	{ id = "theme", label = "Dark Theme" },
+	{ id = "theme", label = "Theme" },
 	{ id = "credits", label = "Credits" },
 }
 
@@ -3596,7 +3596,7 @@ do
 	UI.CreateText(pMain, "Main tab uh idk what to put here", 14, Enum.TextXAlignment.Left)
 	UI.CreateSeparator(pMain)
 
-	bindUrlButton(pMain, "Nameless Admin", "https://raw.githubusercontent.com/ltseverydayyou/Nameless-Admin/main/Source.lua")
+	bindUrlButton(pMain, "Nameless Admin", "https://raw.githubusercontent.com/FilteringEnabled/NamelessAdmin/main/Source")
 	bindUrlButton(pMain, "Infinite Yield", "https://raw.githubusercontent.com/EdgeIY/infiniteyield/master/source")
 	bindUrlButton(pMain, "CMD-X", "https://raw.githubusercontent.com/CMD-X/CMD-X/master/Source")
 
