@@ -684,7 +684,7 @@ do
 	text.ZIndex = 3
 	text.Parent = CracktroFrame
 
-	local text0 = Util.MakeText("Made by ALT4R/4bn0xi0us")
+	local text0 = Util.MakeText("Lead-Dev/Creator: ALT4R | Dev: skoob")
 	text0.AnchorPoint = Vector2.new(0.5, 1)
 	text0.Position = UDim2.new(0.5, 0, 1, -17)
 	text0.ZIndex = 3
@@ -989,12 +989,6 @@ local function runUltraInstinct()
 	local antiFallScanRadius = 60
 	local antiFallCooldown = 0.15
 	local vfxQuality = "HIGH"
-
-	local loserCantCatchMeEnabled = false
-	local loserEvadeRadius = 18
-	local loserTeleportRadius = 500
-	local loserTeleportInterval = 0.18
-	local lastLoserTeleportTime = 0
 
 	local dodgeEnabled = false
 	local canAntiFall = true
@@ -1944,55 +1938,6 @@ local function runUltraInstinct()
 		end)
 	end
 
-	local function triggerLoserTeleport(threatPositions)
-		if not humanoid or not hrp or humanoid.Health <= 0 then return end
-		local originPos = hrp.Position
-		local chosenSpot = nil
-
-		for _ = 1, 24 do
-			local angle = math.rad(math.random(0, 359))
-			local dist = math.random(90, loserTeleportRadius)
-			local candidateXZ = Vector3.new(
-				originPos.X + math.cos(angle) * dist,
-				originPos.Y + 25,
-				originPos.Z + math.sin(angle) * dist
-			)
-			local standPos = findGroundStandPos(candidateXZ, 260, true)
-			if standPos then
-				local clearFromThreats = true
-				if threatPositions then
-					for _, tPos in ipairs(threatPositions) do
-						if (standPos - tPos).Magnitude < loserEvadeRadius * 2.5 then
-							clearFromThreats = false
-							break
-						end
-					end
-				end
-				if clearFromThreats then
-					chosenSpot = standPos
-					break
-				end
-			end
-		end
-
-		if not chosenSpot then
-			local fallbackAngle = math.rad(math.random(0, 359))
-			local fallbackDist = math.random(120, loserTeleportRadius)
-			chosenSpot = originPos + Vector3.new(math.cos(fallbackAngle) * fallbackDist, 4, math.sin(fallbackAngle) * fallbackDist)
-		end
-
-		if activeDodgeTween then
-			activeDodgeTween:Cancel()
-			activeDodgeTween = nil
-		end
-
-		emitDodgeVFX()
-		playNextInstinctSound()
-		hrp.AssemblyLinearVelocity = Vector3.zero
-		hrp.AssemblyAngularVelocity = Vector3.zero
-		hrp.CFrame = CFrame.new(chosenSpot) * (hrp.CFrame - hrp.CFrame.Position)
-	end
-
 	local function findNearestSafeSpot()
 		if not hrp or not character then return nil end
 
@@ -2389,26 +2334,6 @@ local function runUltraInstinct()
 	randomDodgeStroke.Thickness = 1.5
 	randomDodgeStroke.Transparency = 0.35
 	randomDodgeStroke.Parent = randomDodgeBtn
-
-	local loserBtn = Instance.new("TextButton")
-	loserBtn.Name = "LoserCantCatchMeButton"
-	loserBtn.Size = UDim2.new(0, 118, 0, 28)
-	loserBtn.Position = UDim2.new(0.5, 0, 0, -78)
-	loserBtn.AnchorPoint = Vector2.new(0.5, 0.5)
-	loserBtn.BackgroundColor3 = Color3.fromRGB(30, 30, 35)
-	loserBtn.AutoButtonColor = false
-	loserBtn.Text = "LOSER CAN'T CATCH ME: OFF"
-	loserBtn.Font = Enum.Font.GothamBold
-	loserBtn.TextSize = 8
-	loserBtn.TextColor3 = Color3.fromRGB(255, 120, 120)
-	loserBtn.Parent = buttonContainer
-	Instance.new("UICorner", loserBtn).CornerRadius = UDim.new(0, 8)
-
-	local loserBtnStroke = Instance.new("UIStroke")
-	loserBtnStroke.Color = Color3.fromRGB(255, 50, 50)
-	loserBtnStroke.Thickness = 1.5
-	loserBtnStroke.Transparency = 0.35
-	loserBtnStroke.Parent = loserBtn
 
 	local outerGlow = Instance.new("Frame")
 	outerGlow.Size = UDim2.new(1, 20, 1, 20)
@@ -2953,12 +2878,6 @@ local function runUltraInstinct()
 		antiFallRowStroke.Color = antiFallEnabled and Color3.fromRGB(0, 200, 255) or Color3.fromRGB(55, 55, 68)
 	end
 
-	local function refreshLoserBtnUI()
-		loserBtn.Text = loserCantCatchMeEnabled and "LOSER CAN'T CATCH ME: ON" or "LOSER CAN'T CATCH ME: OFF"
-		loserBtn.TextColor3 = loserCantCatchMeEnabled and Color3.fromRGB(0, 220, 255) or Color3.fromRGB(255, 120, 120)
-		loserBtnStroke.Color = loserCantCatchMeEnabled and Color3.fromRGB(0, 200, 255) or Color3.fromRGB(255, 50, 50)
-	end
-
 	local function startPulse()
 		if pulseConnection then return end
 		local t = 0
@@ -3028,7 +2947,6 @@ local function runUltraInstinct()
 
 	refreshAutoToggleUI()
 	refreshAntiFallUI()
-	refreshLoserBtnUI()
 	applyVfxQuality(vfxQuality)
 	animateButtonToggle(dodgeEnabled)
 
@@ -3075,12 +2993,6 @@ local function runUltraInstinct()
 
 	randomDodgeBtn.MouseButton1Click:Connect(triggerRandomDodgeBurst)
 
-	loserBtn.MouseButton1Click:Connect(function()
-		loserCantCatchMeEnabled = not loserCantCatchMeEnabled
-		refreshLoserBtnUI()
-		warn("Loser Can't Catch Me:", loserCantCatchMeEnabled and "ON" or "OFF")
-	end)
-
 	autoToggleBtn.MouseButton1Click:Connect(function()
 		syncDodgeState(not dodgeEnabled, "via Settings")
 	end)
@@ -3124,34 +3036,6 @@ local function runUltraInstinct()
 	RunService.Heartbeat:Connect(function(deltaTime)
 		if not character or not hrp or not humanoid or humanoid.Health <= 0 then
 			return
-		end
-
-		if loserCantCatchMeEnabled then
-			local nowTp = os.clock()
-			if nowTp - lastLoserTeleportTime >= loserTeleportInterval then
-				local myPos = hrp.Position
-				local closeThreatPositions = {}
-				for _, otherPlayer in ipairs(Players:GetPlayers()) do
-					if otherPlayer ~= player then
-						local otherChar = otherPlayer.Character
-						local otherRoot = otherChar and otherChar:FindFirstChild("HumanoidRootPart")
-						local otherHum = otherChar and otherChar:FindFirstChildOfClass("Humanoid")
-						if otherRoot and otherHum and otherHum.Health > 0 then
-							local dist = (otherRoot.Position - myPos).Magnitude
-							local hasTool = otherChar:FindFirstChildOfClass("Tool") ~= nil
-							local isAggressive = (otherPlayer.Team ~= player.Team) or hasTool or (otherRoot.AssemblyLinearVelocity.Magnitude > 24)
-							if dist <= loserEvadeRadius and isAggressive then
-								table.insert(closeThreatPositions, otherRoot.Position)
-							end
-						end
-					end
-				end
-				if #closeThreatPositions > 0 then
-					lastLoserTeleportTime = nowTp
-					triggerLoserTeleport(closeThreatPositions)
-					return
-				end
-			end
 		end
 
 		if antiFallEnabled and canAntiFall and not antiFallPending then
@@ -3586,6 +3470,7 @@ TabContentArea.ClipsDescendants = true
 local TabDefs = {
 	{ id = "main", label = "Main" },
 	{ id = "theme", label = "Dark Theme" },
+	{ id = "credits", label = "Credits" },
 }
 
 local PagesById = {}
@@ -3705,15 +3590,17 @@ local function setDarkTheme(enabled, videoPathOverride)
 	end
 end
 
--- MAIN TAB: All Scripts & Loader
+-- MAIN TAB: Admin Scripts, Ultra Instinct & Fling Control
 do
 	local pMain = PagesById.main
-	UI.CreateText(pMain, "Main - Scripts", 14, Enum.TextXAlignment.Left)
+	UI.CreateText(pMain, "Main - Admin & Core", 14, Enum.TextXAlignment.Left)
 	UI.CreateSeparator(pMain)
 
-	bindUrlButton(pMain, "Super Ring Parts V4", "https://rawscripts.net/raw/Natural-Disaster-Survival-Super-ring-V4-24296") --
-	bindUrlButton(pMain, "Super Ring Parts Lukas", "https://rscripts.net/raw/super-ring-parts-v4-by-lukas_1741980981842_td0ummjymf.txt") --
-	bindUrlButton(pMain, "Telekinesis V5", "https://pastefy.app/YZoglOyJ/raw")
+	bindUrlButton(pMain, "Nameless Admin", "https://raw.githubusercontent.com/ltseverydayyou/Nameless-Admin/main/Source.lua")
+	bindUrlButton(pMain, "Infinite Yield", "https://raw.githubusercontent.com/EdgeIY/infiniteyield/master/source")
+	bindUrlButton(pMain, "CMD-X", "https://raw.githubusercontent.com/CMD-X/CMD-X/master/Source")
+
+	UI.CreateSeparator(pMain)
 
 	UI.CreateButton(pMain, "Ultra Instinct", 15).Activated:Connect(function()
 		runUltraInstinct()
@@ -3721,50 +3608,6 @@ do
 
 	UI.CreateButton(pMain, "Fling Control", 15).Activated:Connect(function()
 		runFlingControl()
-	end)
-
-	bindUrlButton(pMain, "FE Invincible Animations", "https://raw.githubusercontent.com/giobolqv1/invincible-characters-animations-by-GioBolqv1-/refs/heads/main/universal.lua") --
-	bindUrlButton(pMain, "Anti-AFK", "https://raw.githubusercontent.com/procat69420/AntiAFK/main/AntiAFK") --
-	bindUrlButton(pMain, "7yd7 Emote & Animation Hub", "https://raw.githubusercontent.com/7yd7/Hub/refs/heads/Branch/GUIS/Emotes.lua")
-	bindUrlButton(pMain, "FE R15 Emotes", "https://raw.githubusercontent.com/BloodyBurns/Hexx/main/R15%20Emotes/R15%20Emotes.lua") --
-	bindUrlButton(pMain, "FE R15 Dances", "https://psub-scirbe1.neocities.org/roblox_scripts/fe_r15_dances.txt") --
-	bindUrlButton(pMain, "Cerberus Hub", "http://getcerberus.com/main.lua")
-	bindUrlButton(pMain, "Nameless Admin", "https://raw.githubusercontent.com/ltseverydayyou/Nameless-Admin/main/Source.lua")
-	bindUrlButton(pMain, "Infinite Yield", "https://raw.githubusercontent.com/EdgeIY/infiniteyield/master/source")
-	bindUrlButton(pMain, "CMD-X", "https://raw.githubusercontent.com/CMD-X/CMD-X/master/Source")
-
-	UI.CreateSeparator(pMain)
-	UI.CreateText(pMain, "ScriptBlox URL / Code Loader", 14, Enum.TextXAlignment.Left)
-
-	local externalInputContainer = Util.Instance("Frame", pMain)
-	externalInputContainer.AnchorPoint = Vector2.new(0.5, 0)
-	externalInputContainer.Size = UDim2.new(1, 0, 0, 44)
-	externalInputContainer.BackgroundTransparency = 1
-	externalInputContainer.LayoutOrder = #pMain:GetChildren()
-
-	local externalBox = Util.Instance("TextBox", externalInputContainer)
-	externalBox.AnchorPoint = Vector2.new(0.5, 0.5)
-	externalBox.Position = UDim2.new(0.5, 0, 0.5, 0)
-	externalBox.Size = UDim2.new(1, -10, 0, 34)
-	externalBox.BackgroundColor3 = Color3.new(0, 0, 0)
-	externalBox.BackgroundTransparency = 0
-	externalBox.BorderSizePixel = 0
-	externalBox.ClearTextOnFocus = false
-	externalBox.TextWrapped = false
-	externalBox.TextTruncate = Enum.TextTruncate.AtEnd
-	externalBox.Font = Enum.Font.Code
-	externalBox.TextSize = 13
-	externalBox.PlaceholderText = "Paste verified raw URL or Lua code..."
-	externalBox.Text = ""
-	RegisterTextLabel(externalBox)
-	Stylize(externalBox)
-
-	UI.CreateButton(pMain, "run scriptblox input", 16).Activated:Connect(function()
-		runExternalScriptSource(externalBox.Text, true)
-	end)
-
-	UI.CreateButton(pMain, "clear input", 14).Activated:Connect(function()
-		externalBox.Text = ""
 	end)
 
 	UI.CreateSeparator(pMain)
@@ -3830,6 +3673,17 @@ do
 		setDarkTheme(false, "")
 		toggleLabel.Text = "Dark Theme: OFF"
 	end)
+end
+
+-- CREDITS TAB
+do
+	local pCredits = PagesById.credits
+	UI.CreateText(pCredits, "Credits", 14, Enum.TextXAlignment.Left)
+	UI.CreateSeparator(pCredits)
+	UI.CreateText(pCredits, "ALT4R — Lead-Dev / Creator", 13, Enum.TextXAlignment.Left)
+	UI.CreateText(pCredits, "skoob — Dev", 13, Enum.TextXAlignment.Left)
+	UI.CreateSeparator(pCredits)
+	UI.CreateText(pCredits, "Sear Xtv [" .. SearVersion .. "]", 12, Enum.TextXAlignment.Left)
 end
 
 CracktroFrame.InputEnded:Connect(function(input)
