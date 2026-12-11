@@ -4,6 +4,10 @@ _G.SearGUILoaded = true
 local SearVersion = "b.939"
 local GuiTitle = "Sear Xtv | Beta Version [" .. SearVersion .. "]"
 
+cloneref = cloneref or function(o) return o end
+getcustomasset = getcustomasset or getsynasset
+gethiddengui = get_hidden_gui or gethui
+
 local Debris = cloneref(game:GetService("Debris"))
 local CoreGui = cloneref(game:GetService("CoreGui"))
 local Players = cloneref(game:GetService("Players"))
@@ -14,10 +18,6 @@ local HttpService = cloneref(game:GetService("HttpService"))
 local TextService = cloneref(game:GetService("TextService"))
 local TweenService = cloneref(game:GetService("TweenService"))
 local UserInputService = cloneref(game:GetService("UserInputService"))
-
-cloneref = cloneref or function(o) return o end
-getcustomasset = getcustomasset or getsynasset
-gethiddengui = get_hidden_gui or gethui
 
 local Player = Players.LocalPlayer
 local Camera = workspace.CurrentCamera
@@ -98,7 +98,8 @@ end
 Util.ForceTextSize = function(inst)
 	if inst:IsA("TextLabel") then
 		local original = inst.TextSize
-		local conn conn = RunService.PreRender:Connect(function()
+		local conn
+		conn = RunService.PreRender:Connect(function()
 			local size = GuiService.PreferredTextSize.Name
 			if size == "Medium" then
 				inst.TextSize = original
@@ -3593,7 +3594,7 @@ end
 -- MAIN TAB
 do
 	local pMain = PagesById.main
-	UI.CreateText(pMain, "Main tab uh idk what to put here", 14, Enum.TextXAlignment.Left)
+	UI.CreateText(pMain, "Main", 14, Enum.TextXAlignment.Left)
 	UI.CreateSeparator(pMain)
 
 	bindUrlButton(pMain, "Nameless Admin", "https://raw.githubusercontent.com/FilteringEnabled/NamelessAdmin/main/Source")
@@ -3625,13 +3626,13 @@ do
 	end)
 end
 
--- DARK THEME TAB
+-- THEME TAB
 do
 	local pTheme = PagesById.theme
-	UI.CreateText(pTheme, "Dark Theme", 14, Enum.TextXAlignment.Left)
+	UI.CreateText(pTheme, "Backdrop & Tint", 14, Enum.TextXAlignment.Left)
 	UI.CreateSeparator(pTheme)
 
-	local _, toggleLabel = UI.CreateButton(pTheme, "Dark Theme: OFF", 15)
+	local _, toggleLabel = UI.CreateButton(pTheme, "Void Tint: OFF", 15)
 	local videoBoxContainer = Util.Instance("Frame", pTheme)
 	videoBoxContainer.AnchorPoint = Vector2.new(0.5, 0)
 	videoBoxContainer.Size = UDim2.new(1, 0, 0, 44)
@@ -3660,18 +3661,18 @@ do
 		local nextState = not DarkThemeEnabled
 		local customVideo = tostring(videoPathBox.Text or ""):match("^%s*(.-)%s*$")
 		setDarkTheme(nextState, customVideo)
-		toggleLabel.Text = nextState and "Dark Theme: ON" or "Dark Theme: OFF"
+		toggleLabel.Text = nextState and "dark thingy: ON" or "dark thingy: OFF"
 	end)
 
 	UI.CreateButton(pTheme, "Apply Video Backdrop", 14).Activated:Connect(function()
 		local customVideo = tostring(videoPathBox.Text or ""):match("^%s*(.-)%s*$")
 		setDarkTheme(true, customVideo)
-		toggleLabel.Text = "Dark Theme: ON"
+		toggleLabel.Text = "dark thingy: ON"
 	end)
 
-	UI.CreateButton(pTheme, "Reset Default Theme", 14).Activated:Connect(function()
+	UI.CreateButton(pTheme, "Default Colors", 14).Activated:Connect(function()
 		setDarkTheme(false, "")
-		toggleLabel.Text = "Dark Theme: OFF"
+		toggleLabel.Text = "dark thingy: OFF"
 	end)
 end
 
