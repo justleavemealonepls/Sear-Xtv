@@ -3590,10 +3590,10 @@ local function setDarkTheme(enabled, videoPathOverride)
 	end
 end
 
--- MAIN TAB: Admin Scripts, Ultra Instinct & Fling Control
+-- MAIN TAB
 do
 	local pMain = PagesById.main
-	UI.CreateText(pMain, "Main - Admin & Core", 14, Enum.TextXAlignment.Left)
+	UI.CreateText(pMain, "Main tab uh idk what to put here", 14, Enum.TextXAlignment.Left)
 	UI.CreateSeparator(pMain)
 
 	bindUrlButton(pMain, "Nameless Admin", "https://raw.githubusercontent.com/ltseverydayyou/Nameless-Admin/main/Source.lua")
