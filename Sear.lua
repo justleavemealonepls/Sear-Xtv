@@ -1,3 +1,12 @@
+--[[
+ _   _ _____ _     _     ___  
+| | | | ____| |   | |   / _ \ 
+| |_| |  _| | |   | |  | | | |
+|  _  | |___| |___| |__| |_| |
+|_| |_|_____|_____|_____\___/ 
+
+       HELLO, TRAVELLER.
+]]
 if _G.SearGUILoaded then return end
 _G.SearGUILoaded = true
 
