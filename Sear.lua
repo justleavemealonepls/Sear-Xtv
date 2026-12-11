@@ -313,7 +313,19 @@ end
 
 local ForceUIColor = nil
 local ForceUIBGColor = nil
+local BlackholeThemeEnabled = false
+local BlackholeBackdrop
+local BlackholeLoopThread
+
 local function GetUIColor(t)
+	if BlackholeThemeEnabled then
+		local pulse = 0.72 + math.sin(t * 2.2) * 0.22
+		return Color3.fromRGB(
+			math.clamp(math.floor(215 * pulse + 40), 0, 255),
+			math.clamp(math.floor(225 * pulse + 30), 0, 255),
+			math.clamp(math.floor(245 * pulse + 10), 0, 255)
+		)
+	end
 	if ForceUIColor then
 		local si = math.sin(math.pi * 2 * t / 10)
 		local h, s, v = ForceUIColor:ToHSV()
@@ -326,7 +338,12 @@ local function GetUIColor(t)
 	end
 	return Util.LoopedHSV(t / 10, 0.8, 1)
 end
+
 local function GetUIBGColor(t)
+	if BlackholeThemeEnabled then
+		local drift = 6 + math.sin(t * 1.4) * 3
+		return Color3.fromRGB(math.floor(drift), math.floor(drift), math.floor(drift + 3))
+	end
 	if ForceUIBGColor then
 		local si = math.sin(math.pi * 2 * t / 10)
 		local h, s, v = ForceUIBGColor:ToHSV()
@@ -367,6 +384,9 @@ local function UpdateGrads(t)
 		local obj, Out, Glos, options = grad.obj, grad.Out, grad.Glos, grad.options
 		Out.Color = c
 		obj.BackgroundColor3 = options.Depthed and bgcd or bgc
+		if BlackholeThemeEnabled and obj:IsA("GuiObject") and obj ~= UIMainFrame then
+			obj.BackgroundTransparency = math.max(obj.BackgroundTransparency, 0.45)
+		end
 		for _, v in Glos do
 			v.ImageColor3 = glc
 		end
@@ -384,6 +404,20 @@ local UIMainWindow, WindowContent do
 	UIMainWindow.BackgroundColor3 = Color3.new(1, 1, 1)
 	UIMainWindow.BorderSizePixel = 0
 	Stylize(UIMainWindow, { Glow = true })
+
+	BlackholeBackdrop = Util.Instance("VideoFrame", UIMainWindow)
+	BlackholeBackdrop.Name = "BlackholeBackdrop"
+	BlackholeBackdrop.AnchorPoint = Vector2.new(0.5, 0.5)
+	BlackholeBackdrop.Position = UDim2.new(0.5, 0, 0.5, 0)
+	BlackholeBackdrop.Size = UDim2.new(1, 0, 1, 0)
+	BlackholeBackdrop.BackgroundColor3 = Color3.new(0, 0, 0)
+	BlackholeBackdrop.BackgroundTransparency = 0
+	BlackholeBackdrop.BorderSizePixel = 0
+	BlackholeBackdrop.Looped = true
+	BlackholeBackdrop.Volume = 0
+	BlackholeBackdrop.Visible = false
+	BlackholeBackdrop.ZIndex = -1
+	Util.Instance("UICorner", BlackholeBackdrop).CornerRadius = UDim.new(0, 5)
 
 	local _clicksndclicked = false
 	UserInputService.InputEnded:Connect(function(input)
@@ -3433,10 +3467,8 @@ TabContentArea.ZIndex = 1
 TabContentArea.ClipsDescendants = true
 
 local TabDefs = {
-	{ id = "parts", label = "1.Parts" },
-	{ id = "combat", label = "2.Char" },
-	{ id = "emotes", label = "3.Emotes" },
-	{ id = "admin", label = "4.Admin" },
+	{ id = "main", label = "Main" },
+	{ id = "theme", label = "Theme" },
 }
 
 local PagesById = {}
@@ -3487,71 +3519,108 @@ local function bindUrlButton(parent, labelText, url)
 	return btn
 end
 
--- TAB 1: Parts & Physics
-do
-	local p1 = PagesById.parts
-	UI.CreateText(p1, "1. Parts & Physics", 14, Enum.TextXAlignment.Left)
-	UI.CreateSeparator(p1)
-
-	bindUrlButton(p1, "Super Ring Parts V4", "https://rawscripts.net/raw/Natural-Disaster-Survival-Super-ring-V4-24296") --
-	bindUrlButton(p1, "Super Ring Parts Lukas", "https://rscripts.net/raw/super-ring-parts-v4-by-lukas_1741980981842_td0ummjymf.txt") --
-	bindUrlButton(p1, "Super Ring Pastefy", "https://pastefy.app/0eN0ONOw/raw") --
-	bindUrlButton(p1, "Super Ring Pastebin", "https://pastebin.com/raw/s6jT7YbN") --
-	bindUrlButton(p1, "Telekinesis V5", "https://pastefy.app/YZoglOyJ/raw")
+local function setBlackholeTheme(enabled, videoPathOverride)
+	BlackholeThemeEnabled = enabled
+	if enabled then
+		ForceUIColor = Color3.fromRGB(220, 230, 245)
+		ForceUIBGColor = Color3.fromRGB(8, 8, 12)
+		UITextColor.Value = Color3.fromRGB(235, 242, 255)
+		HubShell.BackgroundTransparency = 0.55
+		for _, page in pairs(PagesById) do
+			page.BackgroundTransparency = 0.65
+		end
+		if BlackholeBackdrop then
+			local chosenPath = tostring(videoPathOverride or "")
+			if chosenPath == "" and type(isfile) == "function" and type(getcustomasset) == "function" then
+				local candidates = {
+					"SearReanim/Assets/video_1.mp4",
+					"SearReanim/Assets/blackhole.mp4",
+					"SearReanim/Assets/blackhole.webm",
+					"video_1.mp4",
+					"blackhole.mp4",
+				}
+				for _, p in ipairs(candidates) do
+					local ok, exists = pcall(isfile, p)
+					if ok and exists then
+						local assetOk, assetId = pcall(getcustomasset, p)
+						if assetOk and type(assetId) == "string" and assetId ~= "" then
+							chosenPath = assetId
+							break
+						end
+					end
+				end
+			end
+			if chosenPath ~= "" then
+				BlackholeBackdrop.Video = chosenPath
+				BlackholeBackdrop.Visible = true
+				pcall(function()
+					BlackholeBackdrop:Play()
+				end)
+			else
+				BlackholeBackdrop.Visible = false
+			end
+		end
+		if not BlackholeLoopThread then
+			BlackholeLoopThread = task.spawn(function()
+				while BlackholeThemeEnabled do
+					task.wait(0.25)
+				end
+				BlackholeLoopThread = nil
+			end)
+		end
+	else
+		ForceUIColor = nil
+		ForceUIBGColor = nil
+		UITextColor.Value = Color3.new(1, 1, 1)
+		HubShell.BackgroundTransparency = 0
+		for _, page in pairs(PagesById) do
+			page.BackgroundTransparency = 0
+		end
+		if BlackholeBackdrop then
+			pcall(function()
+				BlackholeBackdrop:Pause()
+			end)
+			BlackholeBackdrop.Visible = false
+		end
+	end
 end
 
--- TAB 2: Character & Combat / Utility
+-- MAIN TAB: All Scripts & Loader
 do
-	local p2 = PagesById.combat
-	UI.CreateText(p2, "2. Character & Combat / Utility", 14, Enum.TextXAlignment.Left)
-	UI.CreateSeparator(p2)
+	local pMain = PagesById.main
+	UI.CreateText(pMain, "Main - Scripts", 14, Enum.TextXAlignment.Left)
+	UI.CreateSeparator(pMain)
 
-	UI.CreateButton(p2, "Ultra Instinct", 15).Activated:Connect(function()
+	bindUrlButton(pMain, "Super Ring Parts V4", "https://rawscripts.net/raw/Natural-Disaster-Survival-Super-ring-V4-24296") --
+	bindUrlButton(pMain, "Super Ring Parts Lukas", "https://rscripts.net/raw/super-ring-parts-v4-by-lukas_1741980981842_td0ummjymf.txt") --
+	bindUrlButton(pMain, "Telekinesis V5", "https://pastefy.app/YZoglOyJ/raw")
+
+	UI.CreateButton(pMain, "Ultra Instinct", 15).Activated:Connect(function()
 		runUltraInstinct()
 	end)
 
-	UI.CreateButton(p2, "Fling Control", 15).Activated:Connect(function()
+	UI.CreateButton(pMain, "Fling Control", 15).Activated:Connect(function()
 		runFlingControl()
 	end)
 
-	bindUrlButton(p2, "FE Invincible Animations", "https://raw.githubusercontent.com/giobolqv1/invincible-characters-animations-by-GioBolqv1-/refs/heads/main/universal.lua") --
-	bindUrlButton(p2, "Hitbox Expander", "https://raw.githubusercontent.com/AAPVdev/scripts/refs/heads/main/UI_LimbExtender.lua") --
-	bindUrlButton(p2, "Anti-AFK", "https://raw.githubusercontent.com/procat69420/AntiAFK/main/AntiAFK") --
-	bindUrlButton(p2, "Invisible FE Main", "https://raw.githubusercontent.com/Mohamedguguu/invisible-V1-BY-MU/refs/heads/main/Maincode") --
-	bindUrlButton(p2, "Invisible FE Beta", "https://raw.githubusercontent.com/Mohamedguguu/invisible-V1-BY-MU/refs/heads/main/BetaCode") --
-	bindUrlButton(p2, "Invisible FE Pastebin", "https://pastebin.com/raw/p5GNZEvf") --
-end
+	bindUrlButton(pMain, "FE Invincible Animations", "https://raw.githubusercontent.com/giobolqv1/invincible-characters-animations-by-GioBolqv1-/refs/heads/main/universal.lua") --
+	bindUrlButton(pMain, "Anti-AFK", "https://raw.githubusercontent.com/procat69420/AntiAFK/main/AntiAFK") --
+	bindUrlButton(pMain, "7yd7 Emote & Animation Hub", "https://raw.githubusercontent.com/7yd7/Hub/refs/heads/Branch/GUIS/Emotes.lua")
+	bindUrlButton(pMain, "FE R15 Emotes", "https://raw.githubusercontent.com/BloodyBurns/Hexx/main/R15%20Emotes/R15%20Emotes.lua") --
+	bindUrlButton(pMain, "FE R15 Dances", "https://psub-scirbe1.neocities.org/roblox_scripts/fe_r15_dances.txt") --
+	bindUrlButton(pMain, "Cerberus Hub", "http://getcerberus.com/main.lua")
+	bindUrlButton(pMain, "Nameless Admin", "https://raw.githubusercontent.com/ltseverydayyou/Nameless-Admin/main/Source.lua")
+	bindUrlButton(pMain, "Infinite Yield", "https://raw.githubusercontent.com/EdgeIY/infiniteyield/master/source")
+	bindUrlButton(pMain, "CMD-X", "https://raw.githubusercontent.com/CMD-X/CMD-X/master/Source")
 
--- TAB 3: Emotes & Animations
-do
-	local p3 = PagesById.emotes
-	UI.CreateText(p3, "3. Emotes & Animations", 14, Enum.TextXAlignment.Left)
-	UI.CreateSeparator(p3)
+	UI.CreateSeparator(pMain)
+	UI.CreateText(pMain, "ScriptBlox URL / Code Loader", 14, Enum.TextXAlignment.Left)
 
-	bindUrlButton(p3, "7yd7 Emote & Animation Hub", "https://raw.githubusercontent.com/7yd7/Hub/refs/heads/Branch/GUIS/Emotes.lua")
-	bindUrlButton(p3, "FE R15 Emotes", "https://raw.githubusercontent.com/BloodyBurns/Hexx/main/R15%20Emotes/R15%20Emotes.lua") --
-	bindUrlButton(p3, "FE R15 Dances", "https://psub-scirbe1.neocities.org/roblox_scripts/fe_r15_dances.txt") --
-end
-
--- TAB 4: Admin & Hubs plus Loader
-do
-	local p4 = PagesById.admin
-	UI.CreateText(p4, "4. Admin & Hubs plus Loader", 14, Enum.TextXAlignment.Left)
-	UI.CreateSeparator(p4)
-
-	bindUrlButton(p4, "Cerberus Hub", "http://getcerberus.com/main.lua")
-	bindUrlButton(p4, "Nameless Admin", "https://raw.githubusercontent.com/ltseverydayyou/Nameless-Admin/main/Source.lua")
-	bindUrlButton(p4, "Infinite Yield", "https://raw.githubusercontent.com/EdgeIY/infiniteyield/master/source")
-	bindUrlButton(p4, "CMD-X", "https://raw.githubusercontent.com/CMD-X/CMD-X/master/Source")
-
-	UI.CreateSeparator(p4)
-	UI.CreateText(p4, "ScriptBlox URL / Code Loader", 14, Enum.TextXAlignment.Left)
-
-	local externalInputContainer = Util.Instance("Frame", p4)
+	local externalInputContainer = Util.Instance("Frame", pMain)
 	externalInputContainer.AnchorPoint = Vector2.new(0.5, 0)
 	externalInputContainer.Size = UDim2.new(1, 0, 0, 44)
 	externalInputContainer.BackgroundTransparency = 1
-	externalInputContainer.LayoutOrder = #p4:GetChildren()
+	externalInputContainer.LayoutOrder = #pMain:GetChildren()
 
 	local externalBox = Util.Instance("TextBox", externalInputContainer)
 	externalBox.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -3570,16 +3639,16 @@ do
 	RegisterTextLabel(externalBox)
 	Stylize(externalBox)
 
-	UI.CreateButton(p4, "run scriptblox input", 16).Activated:Connect(function()
+	UI.CreateButton(pMain, "run scriptblox input", 16).Activated:Connect(function()
 		runExternalScriptSource(externalBox.Text, true)
 	end)
 
-	UI.CreateButton(p4, "clear input", 14).Activated:Connect(function()
+	UI.CreateButton(pMain, "clear input", 14).Activated:Connect(function()
 		externalBox.Text = ""
 	end)
 
-	UI.CreateSeparator(p4)
-	UI.CreateButton(p4, "< Back to cool scene", 16).Activated:Connect(function()
+	UI.CreateSeparator(pMain)
+	UI.CreateButton(pMain, "< Back to cool scene", 16).Activated:Connect(function()
 		CracktroFrame.Interactable = false
 		CracktroFrame.Visible = true
 		HubShell.Interactable = false
@@ -3590,6 +3659,56 @@ do
 		tween.Completed:Connect(function()
 			CracktroFrame.Interactable = true
 		end)
+	end)
+end
+
+-- THEME TAB: Blackhole GUI Theme & Video Backdrop
+do
+	local pTheme = PagesById.theme
+	UI.CreateText(pTheme, "Theme - Blackhole", 14, Enum.TextXAlignment.Left)
+	UI.CreateSeparator(pTheme)
+
+	local _, toggleLabel = UI.CreateButton(pTheme, "Blackhole Theme: OFF", 15)
+	local videoBoxContainer = Util.Instance("Frame", pTheme)
+	videoBoxContainer.AnchorPoint = Vector2.new(0.5, 0)
+	videoBoxContainer.Size = UDim2.new(1, 0, 0, 44)
+	videoBoxContainer.BackgroundTransparency = 1
+	videoBoxContainer.LayoutOrder = #pTheme:GetChildren()
+
+	local videoPathBox = Util.Instance("TextBox", videoBoxContainer)
+	videoPathBox.AnchorPoint = Vector2.new(0.5, 0.5)
+	videoPathBox.Position = UDim2.new(0.5, 0, 0.5, 0)
+	videoPathBox.Size = UDim2.new(1, -10, 0, 34)
+	videoPathBox.BackgroundColor3 = Color3.new(0, 0, 0)
+	videoPathBox.BackgroundTransparency = 0
+	videoPathBox.BorderSizePixel = 0
+	videoPathBox.ClearTextOnFocus = false
+	videoPathBox.TextWrapped = false
+	videoPathBox.TextTruncate = Enum.TextTruncate.AtEnd
+	videoPathBox.Font = Enum.Font.Code
+	videoPathBox.TextSize = 13
+	videoPathBox.PlaceholderText = "Optional video asset id or path..."
+	videoPathBox.Text = ""
+	RegisterTextLabel(videoPathBox)
+	Stylize(videoPathBox)
+
+	local toggleBtn = toggleLabel.Parent
+	toggleBtn.Activated:Connect(function()
+		local nextState = not BlackholeThemeEnabled
+		local customVideo = tostring(videoPathBox.Text or ""):match("^%s*(.-)%s*$")
+		setBlackholeTheme(nextState, customVideo)
+		toggleLabel.Text = nextState and "Blackhole Theme: ON" or "Blackhole Theme: OFF"
+	end)
+
+	UI.CreateButton(pTheme, "Apply Video Backdrop", 14).Activated:Connect(function()
+		local customVideo = tostring(videoPathBox.Text or ""):match("^%s*(.-)%s*$")
+		setBlackholeTheme(true, customVideo)
+		toggleLabel.Text = "Blackhole Theme: ON"
+	end)
+
+	UI.CreateButton(pTheme, "Reset Default Theme", 14).Activated:Connect(function()
+		setBlackholeTheme(false, "")
+		toggleLabel.Text = "Blackhole Theme: OFF"
 	end)
 end
 
