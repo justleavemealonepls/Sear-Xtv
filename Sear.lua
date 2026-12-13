@@ -21,6 +21,11 @@ local UserInputService = cloneref(game:GetService("UserInputService"))
 local MarketplaceService = cloneref(game:GetService("MarketplaceService"))
 
 local Player = Players.LocalPlayer
+if not Player then
+	Players:GetPropertyChangedSignal("LocalPlayer"):Wait()
+	Player = Players.LocalPlayer
+end
+
 local Camera = workspace.CurrentCamera
 workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(function()
 	local newCamera = workspace.CurrentCamera
@@ -3737,153 +3742,112 @@ if IsLillaGame and PagesById.lilla then
 	}
 
 	local ownerMenusBtn, ownerMenusLabel = UI.CreateButton(pLilla, "owner menus: OFF", 15)
-	ownerMenusBtn.ZIndex = 5
 
-	-- Title dropdown container that slides out directly under owner menus when enabled
-	local titleSlideClip = Util.Instance("Frame", pLilla)
-	titleSlideClip.AnchorPoint = Vector2.new(0.5, 0)
-	titleSlideClip.Size = UDim2.new(1, 0, 0, 0)
-	titleSlideClip.BackgroundTransparency = 1
-	titleSlideClip.ClipsDescendants = true
-	titleSlideClip.Visible = false
-	titleSlideClip.LayoutOrder = #pLilla:GetChildren()
+	-- Sliding section directly under owner menus
+	local titleSlideContainer = Util.Instance("Frame", pLilla)
+	titleSlideContainer.AnchorPoint = Vector2.new(0.5, 0)
+	titleSlideContainer.Size = UDim2.new(1, 0, 0, 0)
+	titleSlideContainer.BackgroundTransparency = 1
+	titleSlideContainer.ClipsDescendants = true
+	titleSlideContainer.Visible = false
+	titleSlideContainer.LayoutOrder = #pLilla:GetChildren()
 
-	local headerHeight = 36
-	local itemHeight = 28
-	local expandedListHeight = headerHeight + (#titleOptions * (itemHeight + 2)) + 6
+	local titleHeaderBtn, titleHeaderLabel = UI.CreateButton(titleSlideContainer, "Title: No Title v", 14)
+	titleHeaderBtn.Parent = titleSlideContainer
+	titleHeaderBtn.Position = UDim2.new(0, 5, 0, 2)
+	titleHeaderBtn.Size = UDim2.new(1, -10, 0, 32)
 
-	local titleDropdownHeader = Util.Instance("TextButton", titleSlideClip)
-	titleDropdownHeader.AnchorPoint = Vector2.new(0, 0)
-	titleDropdownHeader.Position = UDim2.new(0, 5, 0, -headerHeight)
-	titleDropdownHeader.Size = UDim2.new(1, -10, 0, headerHeight - 4)
-	titleDropdownHeader.BackgroundTransparency = 0
-	titleDropdownHeader.BackgroundColor3 = Color3.new(0, 0, 0)
-	titleDropdownHeader.BorderSizePixel = 0
-	titleDropdownHeader.Text = ""
-	titleDropdownHeader.AutoButtonColor = true
-	titleDropdownHeader.ZIndex = 3
-	Stylize(titleDropdownHeader)
+	local titleListFrame = Util.Instance("Frame", titleSlideContainer)
+	titleListFrame.AnchorPoint = Vector2.new(0, 0)
+	titleListFrame.Position = UDim2.new(0, 5, 0, 38)
+	titleListFrame.Size = UDim2.new(1, -10, 0, (#titleOptions * 30) + 4)
+	titleListFrame.BackgroundTransparency = 0
+	titleListFrame.BackgroundColor3 = Color3.new(0, 0, 0)
+	titleListFrame.BorderSizePixel = 0
+	Stylize(titleListFrame)
 
-	local titleDropdownLabel = Util.Instance("TextLabel", titleDropdownHeader)
-	titleDropdownLabel.Size = UDim2.new(1, 0, 1, 0)
-	titleDropdownLabel.BackgroundTransparency = 1
-	titleDropdownLabel.Font = Enum.Font.Code
-	titleDropdownLabel.TextSize = 14
-	titleDropdownLabel.Text = "owner title: No Title v"
-	titleDropdownLabel.ZIndex = 4
-	RegisterTextLabel(titleDropdownLabel)
+	local titleListLayout = Util.Instance("UIListLayout", titleListFrame)
+	titleListLayout.FillDirection = Enum.FillDirection.Vertical
+	titleListLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	titleListLayout.Padding = UDim.new(0, 2)
 
-	local titleOptionsBox = Util.Instance("Frame", titleSlideClip)
-	titleOptionsBox.AnchorPoint = Vector2.new(0, 0)
-	titleOptionsBox.Position = UDim2.new(0, 5, 0, headerHeight)
-	titleOptionsBox.Size = UDim2.new(1, -10, 0, (#titleOptions * (itemHeight + 2)) + 4)
-	titleOptionsBox.BackgroundTransparency = 0
-	titleOptionsBox.BackgroundColor3 = Color3.new(0, 0, 0)
-	titleOptionsBox.BorderSizePixel = 0
-	titleOptionsBox.ZIndex = 2
-	Stylize(titleOptionsBox)
-
-	local titleOptionsPad = Util.Instance("UIPadding", titleOptionsBox)
-	titleOptionsPad.PaddingTop = UDim.new(0, 2)
-	titleOptionsPad.PaddingBottom = UDim.new(0, 2)
-
-	local titleOptionsLayout = Util.Instance("UIListLayout", titleOptionsBox)
-	titleOptionsLayout.FillDirection = Enum.FillDirection.Vertical
-	titleOptionsLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
-	titleOptionsLayout.Padding = UDim.new(0, 2)
-
-	local function setTitleAttribute(opt)
-		if Player then
-			Player:SetAttribute("Title", opt.value)
+	local function applyTitleValue(val, labelText)
+		local lp = Players.LocalPlayer or Player
+		if lp then
+			lp:SetAttribute("Title", val)
+			task.defer(function()
+				warn("[Sear Lilla] LocalPlayer Title attribute:", tostring(lp:GetAttribute("Title")))
+			end)
 		end
-		titleDropdownLabel.Text = "owner title: " .. opt.label .. " v"
+		titleHeaderLabel.Text = "Title: " .. labelText .. " v"
 	end
 
-	local slideTween
-	local function updateTitleSlide(instant)
-		if slideTween then
-			slideTween:Cancel()
-		end
-
-		local targetHeight = 0
-		local targetHeaderPos = UDim2.new(0, 5, 0, -headerHeight)
+	local function refreshTitleContainer(instant)
+		local targetH = 0
 		if ownerMenusEnabled then
-			targetHeight = titleDropdownOpen and expandedListHeight or headerHeight
-			targetHeaderPos = UDim2.new(0, 5, 0, 2)
-		end
-
-		if ownerMenusEnabled then
-			titleSlideClip.Visible = true
+			titleSlideContainer.Visible = true
+			targetH = titleDropdownOpen and (42 + (#titleOptions * 30) + 4) or 38
 		end
 
 		if instant then
-			titleSlideClip.Size = UDim2.new(1, 0, 0, targetHeight)
-			titleDropdownHeader.Position = targetHeaderPos
-			titleSlideClip.Visible = ownerMenusEnabled
+			titleSlideContainer.Size = UDim2.new(1, 0, 0, targetH)
+			titleSlideContainer.Visible = ownerMenusEnabled
 			return
 		end
 
-		local clipTween = TweenService:Create(
-			titleSlideClip,
-			TweenInfo.new(0.24, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-			{ Size = UDim2.new(1, 0, 0, targetHeight) }
+		local tween = TweenService:Create(
+			titleSlideContainer,
+			TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+			{ Size = UDim2.new(1, 0, 0, targetH) }
 		)
-		local headerTween = TweenService:Create(
-			titleDropdownHeader,
-			TweenInfo.new(0.24, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-			{ Position = targetHeaderPos }
-		)
-		slideTween = clipTween
-		clipTween:Play()
-		headerTween:Play()
-
+		tween:Play()
 		if not ownerMenusEnabled then
-			clipTween.Completed:Connect(function(state)
+			tween.Completed:Connect(function(state)
 				if state == Enum.PlaybackState.Completed and not ownerMenusEnabled then
-					titleSlideClip.Visible = false
+					titleSlideContainer.Visible = false
 				end
 			end)
 		end
 	end
 
 	for _, opt in ipairs(titleOptions) do
-		local itemBtn = Util.Instance("TextButton", titleOptionsBox)
-		itemBtn.Size = UDim2.new(1, -8, 0, itemHeight)
+		local itemBtn = Util.Instance("TextButton", titleListFrame)
+		itemBtn.Size = UDim2.new(1, -8, 0, 28)
 		itemBtn.BackgroundTransparency = 0.2
 		itemBtn.BackgroundColor3 = Color3.new(0, 0, 0)
 		itemBtn.BorderSizePixel = 0
 		itemBtn.Font = Enum.Font.Code
 		itemBtn.TextSize = 13
 		itemBtn.Text = opt.label
-		itemBtn.ZIndex = 3
 		RegisterTextLabel(itemBtn)
 		Stylize(itemBtn)
 
 		itemBtn.Activated:Connect(function()
-			setTitleAttribute(opt)
+			applyTitleValue(opt.value, opt.label)
 			titleDropdownOpen = false
-			updateTitleSlide(false)
+			refreshTitleContainer(false)
 		end)
 	end
 
-	titleDropdownHeader.Activated:Connect(function()
+	titleHeaderBtn.Activated:Connect(function()
 		if not ownerMenusEnabled then return end
 		titleDropdownOpen = not titleDropdownOpen
-		updateTitleSlide(false)
+		refreshTitleContainer(false)
 	end)
 
 	ownerMenusBtn.Activated:Connect(function()
 		ownerMenusEnabled = not ownerMenusEnabled
-		if Player then
-			Player:SetAttribute("GillaOwner", ownerMenusEnabled)
+		local lp = Players.LocalPlayer or Player
+		if lp then
+			lp:SetAttribute("GillaOwner", ownerMenusEnabled)
 		end
 		ownerMenusLabel.Text = ownerMenusEnabled and "owner menus: ON" or "owner menus: OFF"
 
 		if not ownerMenusEnabled then
 			titleDropdownOpen = false
-			setTitleAttribute(titleOptions[1])
+			applyTitleValue("0", "No Title")
 		end
-		updateTitleSlide(false)
+		refreshTitleContainer(false)
 	end)
 
 	UI.CreateSeparator(pLilla)
@@ -3906,8 +3870,9 @@ if IsLillaGame and PagesById.lilla then
 	playListLayout.Padding = UDim.new(0, 2)
 
 	local function selectPlayOption(opt)
-		if Player then
-			Player:SetAttribute("MonsterNow", opt.monsterValue)
+		local lp = Players.LocalPlayer or Player
+		if lp then
+			lp:SetAttribute("MonsterNow", opt.monsterValue)
 		end
 		playDropdownLabel.Text = "Play: " .. opt.label .. " v"
 		playDropdownList.Visible = false
@@ -3934,9 +3899,8 @@ if IsLillaGame and PagesById.lilla then
 		playDropdownList.Visible = not playDropdownList.Visible
 	end)
 
-	-- Initialize hidden state
-	setTitleAttribute(titleOptions[1])
-	updateTitleSlide(true)
+	applyTitleValue("0", "No Title")
+	refreshTitleContainer(true)
 end
 
 CracktroFrame.InputEnded:Connect(function(input)
