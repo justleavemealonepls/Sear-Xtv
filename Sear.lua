@@ -3723,8 +3723,10 @@ if IsLillaGame and PagesById.lilla then
 	local titleOptions = {
 		{ label = "No Title", value = "0" },
 		{ label = "Owner", value = "1" },
-		{ label = "VIP", value = "2" },
-		{ label = "Dev", value = "3" },
+		{ label = "Content Creator", value = "2" },
+		{ label = "Beta", value = "3" },
+		{ label = "VIP", value = "4" },
+		{ label = "Dev", value = "5" },
 	}
 
 	local playOptions = {
@@ -3792,7 +3794,7 @@ if IsLillaGame and PagesById.lilla then
 
 	local function setTitleAttribute(opt)
 		if Player then
-			Player:SetAttribute("title", opt.value)
+			Player:SetAttribute("Title", opt.value)
 		end
 		titleDropdownLabel.Text = "owner title: " .. opt.label .. " v"
 	end
