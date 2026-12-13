@@ -1,12 +1,3 @@
---[[
- _   _ _____ _     _     ___  
-| | | | ____| |   | |   / _ \ 
-| |_| |  _| | |   | |  | | | |
-|  _  | |___| |___| |__| |_| |
-|_| |_|_____|_____|_____\___/ 
-
-       HELLO, TRAVELLER.
-]]
 if _G.SearGUILoaded then return end
 _G.SearGUILoaded = true
 
@@ -27,6 +18,7 @@ local HttpService = cloneref(game:GetService("HttpService"))
 local TextService = cloneref(game:GetService("TextService"))
 local TweenService = cloneref(game:GetService("TweenService"))
 local UserInputService = cloneref(game:GetService("UserInputService"))
+local MarketplaceService = cloneref(game:GetService("MarketplaceService"))
 
 local Player = Players.LocalPlayer
 local Camera = workspace.CurrentCamera
@@ -36,6 +28,26 @@ workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(function()
 		Camera = newCamera
 	end
 end)
+
+local function isInLillaGame()
+	local ok, info = pcall(function()
+		return MarketplaceService:GetProductInfo(game.PlaceId)
+	end)
+	if ok and type(info) == "table" and type(info.Name) == "string" then
+		if info.Name:lower():find("lilla", 1, true) then
+			return true
+		end
+	end
+	local gameNameOk, gameName = pcall(function()
+		return game.Name
+	end)
+	if gameNameOk and type(gameName) == "string" and gameName:lower():find("lilla", 1, true) then
+		return true
+	end
+	return false
+end
+
+local IsLillaGame = isInLillaGame()
 
 local Util = {}
 Util.RandomString = function(length)
@@ -3482,6 +3494,9 @@ local TabDefs = {
 	{ id = "theme", label = "Theme" },
 	{ id = "credits", label = "Credits" },
 }
+if IsLillaGame then
+	table.insert(TabDefs, { id = "lilla", label = "Lilla" })
+end
 
 local PagesById = {}
 local TabBtnsById = {}
@@ -3670,18 +3685,18 @@ do
 		local nextState = not DarkThemeEnabled
 		local customVideo = tostring(videoPathBox.Text or ""):match("^%s*(.-)%s*$")
 		setDarkTheme(nextState, customVideo)
-		toggleLabel.Text = nextState and "dark thingy: ON" or "dark thingy: OFF"
+		toggleLabel.Text = nextState and "Void Tint: ON" or "Void Tint: OFF"
 	end)
 
 	UI.CreateButton(pTheme, "Apply Video Backdrop", 14).Activated:Connect(function()
 		local customVideo = tostring(videoPathBox.Text or ""):match("^%s*(.-)%s*$")
 		setDarkTheme(true, customVideo)
-		toggleLabel.Text = "dark thingy: ON"
+		toggleLabel.Text = "Void Tint: ON"
 	end)
 
 	UI.CreateButton(pTheme, "Default Colors", 14).Activated:Connect(function()
 		setDarkTheme(false, "")
-		toggleLabel.Text = "dark thingy: OFF"
+		toggleLabel.Text = "Void Tint: OFF"
 	end)
 end
 
@@ -3694,6 +3709,28 @@ do
 	UI.CreateText(pCredits, "skoob — Dev", 13, Enum.TextXAlignment.Left)
 	UI.CreateSeparator(pCredits)
 	UI.CreateText(pCredits, "Sear Xtv [" .. SearVersion .. "]", 12, Enum.TextXAlignment.Left)
+end
+
+-- LILLA TAB (ONLY WHEN IN LILLA)
+if IsLillaGame and PagesById.lilla then
+	local pLilla = PagesById.lilla
+	UI.CreateText(pLilla, "Lilla", 14, Enum.TextXAlignment.Left)
+	UI.CreateSeparator(pLilla)
+
+	local ownerShitEnabled = false
+	local ownerBtn, ownerLabel = UI.CreateButton(pLilla, "Owner shit: OFF", 15)
+
+	local function applyOwnerShitState(state)
+		ownerShitEnabled = state
+		if Player then
+			Player:SetAttribute("GillaOwner", ownerShitEnabled)
+		end
+		ownerLabel.Text = ownerShitEnabled and "Owner shit: ON" or "Owner shit: OFF"
+	end
+
+	ownerBtn.Activated:Connect(function()
+		applyOwnerShitState(not ownerShitEnabled)
+	end)
 end
 
 CracktroFrame.InputEnded:Connect(function(input)
