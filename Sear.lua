@@ -3717,20 +3717,232 @@ if IsLillaGame and PagesById.lilla then
 	UI.CreateText(pLilla, "Lilla", 14, Enum.TextXAlignment.Left)
 	UI.CreateSeparator(pLilla)
 
-	local ownerShitEnabled = false
-	local ownerBtn, ownerLabel = UI.CreateButton(pLilla, "Owner shit: OFF", 15)
+	local ownerMenusEnabled = false
+	local ownerTitleEnabled = false
+	local currentTitleCode = "0"
 
-	local function applyOwnerShitState(state)
-		ownerShitEnabled = state
+	local titleOptions = {
+		{ label = "No Title (0)", code = "0" },
+		{ label = "Owner (1)", code = "1" },
+		{ label = "VIP (2)", code = "2" },
+		{ label = "Dev (3)", code = "3" },
+	}
+
+	local playOptions = {
+		{ label = "ape", monsterValue = "" },
+		{ label = "Grinner", monsterValue = "Grinner" },
+		{ label = "robot", monsterValue = "Robot" },
+		{ label = "pickaxe", monsterValue = "Pickaxe" },
+	}
+
+	local ownerMenusBtn, ownerMenusLabel = UI.CreateButton(pLilla, "owner menus: OFF", 15)
+	ownerMenusBtn.ZIndex = 4
+
+	-- Sliding container behind owner menus that slides down when owner menus is enabled
+	local ownerTitleSlideClip = Util.Instance("Frame", pLilla)
+	ownerTitleSlideClip.AnchorPoint = Vector2.new(0.5, 0)
+	ownerTitleSlideClip.Size = UDim2.new(1, 0, 0, 0)
+	ownerTitleSlideClip.BackgroundTransparency = 1
+	ownerTitleSlideClip.ClipsDescendants = true
+	ownerTitleSlideClip.LayoutOrder = #pLilla:GetChildren()
+
+	local ownerTitleRowHeight = 40
+	local ownerTitleBtn = Util.Instance("TextButton", ownerTitleSlideClip)
+	ownerTitleBtn.AnchorPoint = Vector2.new(0, 0)
+	ownerTitleBtn.Position = UDim2.new(0, 5, 0, -ownerTitleRowHeight)
+	ownerTitleBtn.Size = UDim2.new(1, -10, 0, ownerTitleRowHeight - 4)
+	ownerTitleBtn.BackgroundTransparency = 0
+	ownerTitleBtn.BackgroundColor3 = Color3.new(0, 0, 0)
+	ownerTitleBtn.BorderSizePixel = 0
+	ownerTitleBtn.Text = ""
+	ownerTitleBtn.AutoButtonColor = true
+	ownerTitleBtn.ZIndex = 2
+	Stylize(ownerTitleBtn)
+
+	local ownerTitleText = Util.Instance("TextLabel", ownerTitleBtn)
+	ownerTitleText.Size = UDim2.new(1, 0, 1, 0)
+	ownerTitleText.BackgroundTransparency = 1
+	ownerTitleText.Font = Enum.Font.Code
+	ownerTitleText.TextSize = 14
+	ownerTitleText.Text = "owner title: OFF"
+	ownerTitleText.ZIndex = 3
+	RegisterTextLabel(ownerTitleText)
+
+	local titleDropdownBtn, titleDropdownLabel = UI.CreateButton(pLilla, "Title: No Title (0) v", 14)
+	local titleDropdownList = Util.Instance("Frame", pLilla)
+	titleDropdownList.AnchorPoint = Vector2.new(0.5, 0)
+	titleDropdownList.Size = UDim2.new(1, -10, 0, #titleOptions * 30 + 6)
+	titleDropdownList.BackgroundTransparency = 0
+	titleDropdownList.BackgroundColor3 = Color3.new(0, 0, 0)
+	titleDropdownList.BorderSizePixel = 0
+	titleDropdownList.Visible = false
+	titleDropdownList.LayoutOrder = #pLilla:GetChildren()
+	Stylize(titleDropdownList)
+
+	local titleListLayout = Util.Instance("UIListLayout", titleDropdownList)
+	titleListLayout.FillDirection = Enum.FillDirection.Vertical
+	titleListLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	titleListLayout.Padding = UDim.new(0, 2)
+
+	local function setPlayerTitleCode(code, customLabel)
+		currentTitleCode = tostring(code or "0")
 		if Player then
-			Player:SetAttribute("GillaOwner", ownerShitEnabled)
+			Player:SetAttribute("title", currentTitleCode)
 		end
-		ownerLabel.Text = ownerShitEnabled and "Owner shit: ON" or "Owner shit: OFF"
+		ownerTitleEnabled = (currentTitleCode == "1")
+		ownerTitleText.Text = ownerTitleEnabled and "owner title: ON (1)" or ("owner title: OFF (" .. currentTitleCode .. ")")
+
+		local foundLabel = customLabel
+		if not foundLabel then
+			for _, opt in ipairs(titleOptions) do
+				if opt.code == currentTitleCode then
+					foundLabel = opt.label
+					break
+				end
+			end
+		end
+		titleDropdownLabel.Text = "Title: " .. (foundLabel or ("Code " .. currentTitleCode)) .. " v"
 	end
 
-	ownerBtn.Activated:Connect(function()
-		applyOwnerShitState(not ownerShitEnabled)
+	for _, opt in ipairs(titleOptions) do
+		local itemBtn = Util.Instance("TextButton", titleDropdownList)
+		itemBtn.Size = UDim2.new(1, -8, 0, 28)
+		itemBtn.BackgroundTransparency = 0.2
+		itemBtn.BackgroundColor3 = Color3.new(0, 0, 0)
+		itemBtn.BorderSizePixel = 0
+		itemBtn.Font = Enum.Font.Code
+		itemBtn.TextSize = 13
+		itemBtn.Text = opt.label
+		RegisterTextLabel(itemBtn)
+		Stylize(itemBtn)
+
+		itemBtn.Activated:Connect(function()
+			setPlayerTitleCode(opt.code, opt.label)
+			titleDropdownList.Visible = false
+		end)
+	end
+
+	titleDropdownBtn.Activated:Connect(function()
+		titleDropdownList.Visible = not titleDropdownList.Visible
 	end)
+
+	local slideTween
+	local function setOwnerTitleSlide(show)
+		if slideTween then
+			slideTween:Cancel()
+		end
+		local targetClipSize = show and UDim2.new(1, 0, 0, ownerTitleRowHeight) or UDim2.new(1, 0, 0, 0)
+		local targetBtnPos = show and UDim2.new(0, 5, 0, 2) or UDim2.new(0, 5, 0, -ownerTitleRowHeight)
+
+		if show then
+			ownerTitleSlideClip.Visible = true
+		end
+
+		local clipTween = TweenService:Create(
+			ownerTitleSlideClip,
+			TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+			{ Size = targetClipSize }
+		)
+		local btnTween = TweenService:Create(
+			ownerTitleBtn,
+			TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+			{ Position = targetBtnPos }
+		)
+		slideTween = clipTween
+		clipTween:Play()
+		btnTween:Play()
+
+		if not show then
+			clipTween.Completed:Connect(function(playbackState)
+				if playbackState == Enum.PlaybackState.Completed and not ownerMenusEnabled then
+					ownerTitleSlideClip.Visible = false
+				end
+			end)
+		end
+	end
+
+	local function applyOwnerMenusState(state)
+		ownerMenusEnabled = state
+		if Player then
+			Player:SetAttribute("GillaOwner", ownerMenusEnabled)
+		end
+		ownerMenusLabel.Text = ownerMenusEnabled and "owner menus: ON" or "owner menus: OFF"
+
+		if not ownerMenusEnabled then
+			ownerTitleEnabled = false
+			setPlayerTitleCode("0", "No Title (0)")
+			setOwnerTitleSlide(false)
+		else
+			setOwnerTitleSlide(true)
+		end
+	end
+
+	ownerMenusBtn.Activated:Connect(function()
+		applyOwnerMenusState(not ownerMenusEnabled)
+	end)
+
+	ownerTitleBtn.Activated:Connect(function()
+		if not ownerMenusEnabled then return end
+		if ownerTitleEnabled then
+			setPlayerTitleCode("0", "No Title (0)")
+		else
+			setPlayerTitleCode("1", "Owner (1)")
+		end
+	end)
+
+	UI.CreateSeparator(pLilla)
+	UI.CreateText(pLilla, "Play", 14, Enum.TextXAlignment.Left)
+
+	local playDropdownBtn, playDropdownLabel = UI.CreateButton(pLilla, "Play: ape v", 14)
+	local playDropdownList = Util.Instance("Frame", pLilla)
+	playDropdownList.AnchorPoint = Vector2.new(0.5, 0)
+	playDropdownList.Size = UDim2.new(1, -10, 0, #playOptions * 30 + 6)
+	playDropdownList.BackgroundTransparency = 0
+	playDropdownList.BackgroundColor3 = Color3.new(0, 0, 0)
+	playDropdownList.BorderSizePixel = 0
+	playDropdownList.Visible = false
+	playDropdownList.LayoutOrder = #pLilla:GetChildren()
+	Stylize(playDropdownList)
+
+	local playListLayout = Util.Instance("UIListLayout", playDropdownList)
+	playListLayout.FillDirection = Enum.FillDirection.Vertical
+	playListLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	playListLayout.Padding = UDim.new(0, 2)
+
+	local function selectPlayOption(opt)
+		if Player then
+			Player:SetAttribute("MonsterNow", opt.monsterValue)
+		end
+		playDropdownLabel.Text = "Play: " .. opt.label .. " v"
+		playDropdownList.Visible = false
+	end
+
+	for _, opt in ipairs(playOptions) do
+		local itemBtn = Util.Instance("TextButton", playDropdownList)
+		itemBtn.Size = UDim2.new(1, -8, 0, 28)
+		itemBtn.BackgroundTransparency = 0.2
+		itemBtn.BackgroundColor3 = Color3.new(0, 0, 0)
+		itemBtn.BorderSizePixel = 0
+		itemBtn.Font = Enum.Font.Code
+		itemBtn.TextSize = 13
+		itemBtn.Text = opt.label
+		RegisterTextLabel(itemBtn)
+		Stylize(itemBtn)
+
+		itemBtn.Activated:Connect(function()
+			selectPlayOption(opt)
+		end)
+	end
+
+	playDropdownBtn.Activated:Connect(function()
+		playDropdownList.Visible = not playDropdownList.Visible
+	end)
+
+	-- Initialize clean default state
+	setPlayerTitleCode("0", "No Title (0)")
+	ownerTitleSlideClip.Visible = false
+	ownerTitleSlideClip.Size = UDim2.new(1, 0, 0, 0)
+	ownerTitleBtn.Position = UDim2.new(0, 5, 0, -ownerTitleRowHeight)
 end
 
 CracktroFrame.InputEnded:Connect(function(input)
